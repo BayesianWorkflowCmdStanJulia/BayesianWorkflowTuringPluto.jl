@@ -14,6 +14,8 @@ Support functions, the Turing helpers (`turing_sample`, `posterior_df`, `turing_
 
 The project follows RegressionAndOtherStoriesTuringPluto and [StatisticalRethinkingTuringPluto](https://github.com/StatisticalRethinkingJulia/StatisticalRethinkingTuringPluto.jl), which do the same for *Regression and Other Stories* and *Statistical Rethinking*.
 
+The overview of all Bayesian Workflow projects is in [BayesianWorkflow.jl](https://github.com/BayesianWorkflowCmdStanJulia/BayesianWorkflow.jl).
+
 ## Usage
 
 The notebooks need:
