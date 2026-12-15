@@ -27,6 +27,7 @@ concurrency:
 env:
   PROJECT: BayesianWorkflowTuringPluto
   SUPPORT: BayesianWorkflowTuringPlutoSupport
+  BASE: BayesianWorkflow
   CMDSTAN_VERSION: "2.40.0"
   CMDSTAN: /home/runner/cmdstan-2.40.0/
 
@@ -41,8 +42,9 @@ jobs:
         version:
           - '1'
     steps:
-      # The notebooks activate ~/.julia/dev/<project>, and Project.toml finds the
-      # support package next to it through [sources]: check out both and link them there.
+      # The notebooks activate ~/.julia/dev/<project>. Project.toml finds the support
+      # package next to it through [sources], and the support package finds
+      # BayesianWorkflow.jl the same way: check out all three and link them there.
       - uses: actions/checkout@v4
         with:
           path: ${{ env.PROJECT }}
@@ -50,11 +52,16 @@ jobs:
         with:
           repository: BayesianWorkflowCmdStanJulia/${{ env.SUPPORT }}.jl
           path: ${{ env.SUPPORT }}
-      - name: Link the project and the support package into ~/.julia/dev
+      - uses: actions/checkout@v4
+        with:
+          repository: BayesianWorkflowCmdStanJulia/${{ env.BASE }}.jl
+          path: ${{ env.BASE }}
+      - name: Link the project and the packages into ~/.julia/dev
         run: |
           mkdir -p ~/.julia/dev
           ln -s "$GITHUB_WORKSPACE/$PROJECT" ~/.julia/dev/$PROJECT
           ln -s "$GITHUB_WORKSPACE/$SUPPORT" ~/.julia/dev/$SUPPORT
+          ln -s "$GITHUB_WORKSPACE/$BASE" ~/.julia/dev/$BASE
       - uses: julia-actions/setup-julia@v2
         with:
           version: ${{ matrix.version }}
