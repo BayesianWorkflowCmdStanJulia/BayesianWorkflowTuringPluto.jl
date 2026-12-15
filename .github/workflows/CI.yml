@@ -2,6 +2,9 @@ name: CI
 
 # Runs every notebook top to bottom (test/runtests.jl), including the
 # comparisons with Stan (BWP_STAN=true).
+# The slow notebooks listed in test/slow_notebooks.txt (over about 12 minutes)
+# only run in the weekly run and in runs started by hand (Actions > CI > Run
+# workflow), which also get a longer time limit.
 
 on:
   push:
@@ -9,6 +12,13 @@ on:
       - main
   pull_request:
   workflow_dispatch:
+    inputs:
+      slow:
+        description: Also run the slow notebooks (test/slow_notebooks.txt)
+        type: boolean
+        default: true
+  schedule:
+    - cron: '0 3 * * 0'   # Sundays 03:00 UTC, with the slow notebooks
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -24,7 +34,7 @@ jobs:
   notebooks:
     name: Notebooks - Julia ${{ matrix.version }}
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: ${{ (github.event_name == 'schedule' || inputs.slow) && 240 || 120 }}
     strategy:
       fail-fast: false
       matrix:
@@ -69,4 +79,5 @@ jobs:
         env:
           BWP_STAN: "true"
           BWP_NTASKS: "2"
+          BWP_SLOW: ${{ (github.event_name == 'schedule' || inputs.slow) && 'true' || 'false' }}
         run: julia --project=$HOME/.julia/dev/$PROJECT test/runtests.jl
