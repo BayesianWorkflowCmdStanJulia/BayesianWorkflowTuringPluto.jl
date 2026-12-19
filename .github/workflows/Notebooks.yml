@@ -79,9 +79,13 @@ jobs:
         run: |
           mkdir -p ~/.julia/dev
           ln -sfn "$GITHUB_WORKSPACE" ~/.julia/dev/BayesianWorkflowTuringPluto
-      # Until BayesianWorkflowTuringPlutoSupport is registered, Project.toml finds it through [sources].
+      # Until BayesianWorkflowTuringPlutoSupport is registered, Project.toml finds it through [sources], as
+      # ../BayesianWorkflowTuringPlutoSupport: next to the checkout, and next to the link in ~/.julia/dev
+      # through which the notebooks activate the project.
       - name: Clone the support package next to the project
-        run: git clone --depth 1 https://github.com/BayesianWorkflowCmdStanJulia/BayesianWorkflowTuringPlutoSupport.jl "$GITHUB_WORKSPACE/../BayesianWorkflowTuringPlutoSupport"
+        run: |
+          git clone --depth 1 https://github.com/BayesianWorkflowCmdStanJulia/BayesianWorkflowTuringPlutoSupport.jl "$GITHUB_WORKSPACE/../BayesianWorkflowTuringPlutoSupport"
+          ln -sfn "$GITHUB_WORKSPACE/../BayesianWorkflowTuringPlutoSupport" ~/.julia/dev/BayesianWorkflowTuringPlutoSupport
       - name: Add CmdStan.jl to the default environment
         if: inputs.stan
         run: julia -e 'using Pkg; Pkg.add(name = "CmdStan", version = "7")'
