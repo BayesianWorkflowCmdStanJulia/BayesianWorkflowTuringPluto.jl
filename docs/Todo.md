@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`, 110 notebooks) are being translated to Turing.jl one notebook at a time. Every translated notebook ends with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far chapters 1 to 7 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far chapters 1 to 9 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 | CmdStan notebook | Status |
 |:--|:--|
@@ -31,11 +31,11 @@ So far chapters 1 to 7 are translated (the status table below); `00-A first pass
 | 08.04-Influence of individual data points | [x] 2 models (3 fits), compared with Stan (largest \|z\| 0.05) |
 | 08.05-Influence of likelihood and prior information | [x] 2 models (3 fits), compared with Stan (largest \|z\| 0.04); sleep study slope 11.33 (weak prior) against 2.29 (narrow prior), the prior-data conflict of Figure 8.11 |
 | 08.06-Exercises | [x] 7 models (8 fits), compared with Stan (largest \|z\| 0.05); a prior worth 56 NBA games (33, 86); three fits use 4000 draws per chain |
-| 09.03-Visualizing models in relation to each other | [ ] not yet translated |
-| 09.04-Model selection using predictive performance | [ ] not yet translated |
-| 09.06-Stacking and predictive model averaging | [ ] not yet translated |
-| 09.07-Model expansion | [ ] not yet translated |
-| 09.08-Exercises | [ ] not yet translated |
+| 09.03-Visualizing models in relation to each other | [x] 4 models (12 fits), compared with Stan (largest \|z\| 0.09); PATE -0.02, -0.28, -0.29, -0.30 for models 1-4, as in Figure 9.1 |
+| 09.04-Model selection using predictive performance | [x] 14 models (plus the exact LOO refits), compared with Stan (largest \|z\| 0.10); milk M4 vs M1 3.9 ± 2.5 (book 4.2 ± 2.4), sleep M3 vs M3t -41.2 ± 13.6 (book -41.7 ± 13.4), roaches M2 vs M3 -22.6 ± 6.7 (book -23.0 ± 6.9) |
+| 09.06-Stacking and predictive model averaging | [x] 4 models, compared with Stan (largest \|z\| 0.06); stacking weight of milk M4 1.00 |
+| 09.07-Model expansion | [x] 4 models, compared with Stan (largest \|z\| 0.07); M3t nu median 2.5 (90% 1.7, 4.1) |
+| 09.08-Exercises | [x] 6 models, compared with Stan (largest \|z\| 0.04); the ODEs solved in closed form |
 | 10.01-Degenerate analyses | [ ] not yet translated |
 | 10.05-Simulated-data experimentation | [ ] not yet translated |
 | 10.06-Exercises | [ ] not yet translated |
