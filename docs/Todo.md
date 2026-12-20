@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`, 110 notebooks) are being translated to Turing.jl one notebook at a time. Every translated notebook ends with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far chapters 1 to 12 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far chapters 1 to 13 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 | CmdStan notebook | Status |
 |:--|:--|
@@ -49,13 +49,13 @@ So far chapters 1 to 12 are translated (the status table below); `00-A first pas
 | 12.04-Using modeling ideas to address computing problems | [x] all models, compared with Stan; below 0.1 except the sum of exponentials with flat priors (fails in both), with normal(0, 1) priors (\|z\| 0.15) and Lotka-Volterra with 6 data points (\|z\| 0.27, a funnel) |
 | 12.06-Exercises | [x] all models, compared with Stan; the latent-variable model does not converge for a measurement error of 5 or more in either sampler, all marginalized models agree (largest \|z\| 0.10); the latent fits (1003 parameters) take most of the run time |
 | 12.07-Exercises, declining exponentials and treatment error models | [x] all models (30 fits), compared with Stan; below 0.1 except fits that fail or hardly mix: free b2 0.2 and 0.5 (Turing's runs fail, Stan's do not), prior scales 1, 2 and 100 (\|z\| 0.11 to 0.42) |
-| 13.01-Approximations based on posterior modes | [ ] not yet translated |
-| 13.02-Variational inference and Pathfinder | [ ] not yet translated |
-| 13.03-Simulation-based inference | [ ] not yet translated |
-| 13.04-Divide-and-conquer algorithms | [ ] not yet translated |
-| 13.05-Fitting simpler models | [ ] not yet translated |
-| 13.08-Exercises | [ ] not yet translated |
-| 13.09-Exercises, MRP and variational inference | [ ] not yet translated |
+| 13.01-Approximations based on posterior modes | [x] 2 models (the centered 8 schools model only optimized), compared with Stan (largest \|z\| 0.06); Laplace (`turing_quap`) Pareto k 0.58 (CmdStan about 0.7); PSIS corrects the beta mean from 6.51 to 8.82 (NUTS 8.85) |
+| 13.02-Variational inference and Pathfinder | [x] 3 models, compared with Stan (largest \|z\| 0.03); ADVI is Turing's `vi`: sd of beta mean-field 2.7, full-rank 3.1, NUTS 3.9; Pathfinder mean 6.4 (CmdStan 6.43) |
+| 13.03-Simulation-based inference | [x] 1 model, compared with Stan (largest \|z\| 0.04); ABC table as with CmdStan |
+| 13.04-Divide-and-conquer algorithms | [x] 1 model (10 fits), compared with Stan (largest \|z\| 0.03) |
+| 13.05-Fitting simpler models | [x] 1 model in 4 variants, compared with Stan (largest \|z\| 0.70: sigma0 of the centered full model, a funnel that neither sampler samples reliably; a non-centered reference is added; the other variants up to 0.14) |
+| 13.08-Exercises | [x] 5 models, compared with Stan (largest \|z\| 0.11: tau of the centered one-group model, a funnel; the others below 0.07); CD4 slope -2.95 (0.50) per year; Laplace + PSIS k 0.68 |
+| 13.09-Exercises, MRP and variational inference | [x] 2 models (3 comparisons), compared with Stan (largest \|z\| 0.11: a state-level scale of the MRP model; the others below 0.08); MRP RMSE 0.039 against 0.066 for raw means; ADVI variance over conditional variance 0.98-1.03 (CmdStan 1.03-1.22) |
 | 14.01-The process of simulation-based calibration checking | [ ] not yet translated; uses `sbc_run` (CmdStan only, see below) |
 | 14.02-Visual and numerical calibration diagnostics | [ ] not yet translated |
 | 14.03-Incorporating calibration checking into workflow | [ ] not yet translated; uses `sbc_run` (CmdStan only, see below) |
