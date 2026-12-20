@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`, 110 notebooks) are being translated to Turing.jl one notebook at a time. Every translated notebook ends with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far chapters 1 to 21 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far chapters 1 to 22 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 | CmdStan notebook | Status |
 |:--|:--|
@@ -87,8 +87,8 @@ So far chapters 1 to 21 are translated (the status table below); `00-A first pas
 | 21.01-A series of models | [x] 6 models, compared with Stan; LOO against bfit_0h -12.0/-4.1/-3.1; book -12.2/-4.4/-3.5 |
 | 21.02-Further model checking | [x] 2 models, compared with Stan (largest \|z\| 0.07); leave-future-out bfit_0h against bfit_4 -2.0 (3.8), book -2.2 (3.4) |
 | 21.03-Summarizing inferences and simulated-data experimentation | [x] 2 models on 6 datasets, compared with Stan (largest \|z\| 0.10, Monte Carlo error) |
-| 22.01-Synthetic data and censoring | [ ] not yet translated |
-| 22.02-Censoring as missing data and discrete outcomes | [ ] not yet translated |
+| 22.01-Synthetic data and censoring | [x] 2 models (5 fits), compared with Stan (largest \|z\| 0.05) |
+| 22.02-Censoring as missing data and discrete outcomes | [x] 4 models (7 fits), compared with Stan (largest \|z\| 0.07, imputed times included); the book gives no numbers |
 | 23.01-Finding the bug | [ ] not yet translated |
 | 23.02-Prior rankings and a discrete-data model | [ ] not yet translated |
 | 23.03-Evaluating models based on predictive accuracy | [ ] not yet translated |
