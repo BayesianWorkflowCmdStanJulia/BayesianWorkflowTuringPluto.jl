@@ -28,7 +28,7 @@ jobs:
     # manual run when its slow input is checked; such runs get a longer time limit.
     name: Chapters ${{ matrix.group.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ (github.event_name == 'schedule' || inputs.slow) && 180 || 120 }}
+    timeout-minutes: ${{ (github.event_name == 'schedule' || inputs.slow) && 180 || 150 }}
     strategy:
       fail-fast: false
       matrix:
@@ -51,8 +51,9 @@ jobs:
       # (not a hidden folder: upload-artifact skips those)
       TMPDIR: ${{ github.workspace }}/nblogs
       BWP_NTASKS: '2'
-      # Seconds per notebook (default 2400)
-      BWP_TIMEOUT: '5400'
+      # Seconds per notebook (default 2400): about three times the slowest local time
+      # (26.03, 34.5 minutes with the Stan comparisons)
+      BWP_TIMEOUT: '6300'
       # Julia 1.13's parallel garbage collector crashed now and then in long notebooks
       JULIA_NUM_GC_THREADS: '1'
     steps:
