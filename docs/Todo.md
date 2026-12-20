@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`, 110 notebooks) are being translated to Turing.jl one notebook at a time. Every translated notebook ends with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far chapters 1 to 14 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far chapters 1 to 15 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 | CmdStan notebook | Status |
 |:--|:--|
@@ -62,12 +62,12 @@ So far chapters 1 to 14 are translated (the status table below); `00-A first pas
 | 14.05-Exercises | [x] 2 models, compared with Stan (largest \|z\| 0.02); recip regression divergent in 11/55/90% of fits for N = 100/10/1 (CmdStan 9/54/89%), sigma fails at N = 1, as with CmdStan; bioassay passes, 11% divergent (CmdStan 13%) |
 | 14.06-Exercises, SBC for the bioassay model | [x] 1 model, compared with Stan (largest \|z\| 0.09); sigma0 = 100: b fails; sigma0 = 5: a fails, as with CmdStan; all 9 designs pass (with CmdStan J = 10, n = 1 fails) |
 | 14.07-Exercises, SBC for the exam model | [x] 1 model (84 parameters), compared with Stan (largest \|z\| 0.10); all 14 SBC checks pass (CmdStan: mu_beta failed with the tighter hyperpriors); divergences 44% and 28% (CmdStan 49% and 36%); hand-written gradient; about 13 minutes |
-| 15.01-Writing code for single or multiple uses | [ ] not yet translated |
-| 15.02-Version control | [ ] not yet translated |
-| 15.03-Testing as you go | [ ] not yet translated |
-| 15.04-Making it essentially reproducible | [ ] not yet translated |
-| 15.05-Making it readable and maintainable | [ ] not yet translated |
-| 15.06-Exercises | [ ] not yet translated |
+| 15.01-Writing code for single or multiple uses | [x] 3 models, compared with Stan (largest \|z\| 0.04); the book has no code or numbers |
+| 15.02-Version control | [x] 2 models, compared with Stan (largest \|z\| 0.03); the git demo versions the Julia model source in a temporary repository |
+| 15.03-Testing as you go | [x] no models; ported with the Turing support package |
+| 15.04-Making it essentially reproducible | [x] 1 model, compared with Stan (largest \|z\| 0.03); the same seed gives identical draws; records Julia and Turing package versions |
+| 15.05-Making it readable and maintainable | [x] 4 models, compared with Stan (largest \|z\| 0.05); shared Julia functions replace the Stan functions block |
+| 15.06-Exercises | [x] 5 models, compared with Stan (largest \|z\| 0.04); pedantic-mode warnings only in the comparison section |
 | 16.01-Model for two movies | [ ] not yet translated |
 | 16.02-Extending the model to J movies | [ ] not yet translated |
 | 16.03-Item-response model for raters and movies | [ ] not yet translated |
