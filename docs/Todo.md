@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`, 110 notebooks) are being translated to Turing.jl one notebook at a time. Every translated notebook ends with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far chapters 1 to 27 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far chapters 1 to 28 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 | CmdStan notebook | Status |
 |:--|:--|
@@ -105,9 +105,9 @@ So far chapters 1 to 27 are translated (the status table below); `00-A first pas
 | 27.02-Gaussian process models and the inference workflow | [x] 5 models, compared with Stan (largest \|z\| 0.19: short runs, 400 draws on both sides) |
 | 27.03-Special days and priors for the day-of-year effects | [x] 6 models, compared with Stan (\|z\| large for horseshoe lambdas and for coefficients and hyperparameters of the unconverged short runs of both samplers; sigma and the floating-day effects agree); LOO 8 RHS ahead of 8t by 3.7 (7.2) (CmdStan 8t ahead by 12.5); nu 0.74 |
 | 27.04-The final model | [x] 1 model, compared with Stan (largest \|z\| 0.58, a day-of-year effect; sigma_f4 and nu 0.2 and 0.3, small ESS in both samplers); 2 chains of 300 draws (CmdStan 4 of 1000); nu 0.71 (book about 0.6); Pr(negative) April 1st 0.89 and Halloween 0.83 (book 0.92 and 0.83) |
-| 28.01-Priors for regression coefficients | [ ] not yet translated |
-| 28.02-Marginal posteriors and model checking | [ ] not yet translated |
-| 28.03-Projection predictive variable selection | [ ] not yet translated |
+| 28.01-Priors for regression coefficients | [x] 3 models (5 fits), compared with Stan (largest \|z\| 0.68: a horseshoe local scale lambda with a Cauchy-like posterior tail; below 0.1 otherwise); flat prior R2 0.28, LOO-R2 0.14 (book 0.32, 0.19, as with CmdStan) |
+| 28.02-Marginal posteriors and model checking | [x] 1 model, compared with Stan (largest \|z\| 0.08) |
+| 28.03-Projection predictive variable selection | [x] 1 model (2 fits), compared with Stan (largest \|z\| 0.08); Portuguese R2 0.34, LOO-R2 0.31 (book 0.31, 0.27); suggested sizes math 6, Portuguese 7 (book 4 and 7, CmdStan 6 and 7) |
 | 29.01-Fitting and understanding the model | [ ] not yet translated |
 | 29.02-Non-centered parameterizations | [ ] not yet translated |
 | 29.03-Centered parameterization and comparison to lme4 | [ ] not yet translated |
