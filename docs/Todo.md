@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`, 110 notebooks) are being translated to Turing.jl one notebook at a time. Every translated notebook ends with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far chapters 1 to 20 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far chapters 1 to 21 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 | CmdStan notebook | Status |
 |:--|:--|
@@ -84,9 +84,9 @@ So far chapters 1 to 20 are translated (the status table below); `00-A first pas
 | 19.03-Prior sensitivity analysis | [x] 55 fits, compared with Stan at tau = (0.5, 0.5) and (1, 1) (largest \|z\| 0.12: the mean of pi at (1, 1), an undetermined right tail; the median agrees); median of pi insensitive to tau, interval sensitive, as in the book |
 | 19.04-Extensions of the model | [x] 1 model (MRP, 94 parameters), compared with Stan (largest \|z\| 0.08) |
 | 20.01-Mixture model for a time series competition | [x] 1 model, compared with Stan (largest \|z\| 0.04); theta 0.54/0.24/0.22, sigma 0.40, as the book; odds 1 in 390,000 (normal approximation), book 1 in 240,000 |
-| 21.01-A series of models | [ ] not yet translated |
-| 21.02-Further model checking | [ ] not yet translated |
-| 21.03-Summarizing inferences and simulated-data experimentation | [ ] not yet translated |
+| 21.01-A series of models | [x] 6 models, compared with Stan; LOO against bfit_0h -12.0/-4.1/-3.1; book -12.2/-4.4/-3.5 |
+| 21.02-Further model checking | [x] 2 models, compared with Stan (largest \|z\| 0.07); leave-future-out bfit_0h against bfit_4 -2.0 (3.8), book -2.2 (3.4) |
+| 21.03-Summarizing inferences and simulated-data experimentation | [x] 2 models on 6 datasets, compared with Stan (largest \|z\| 0.10, Monte Carlo error) |
 | 22.01-Synthetic data and censoring | [ ] not yet translated |
 | 22.02-Censoring as missing data and discrete outcomes | [ ] not yet translated |
 | 23.01-Finding the bug | [ ] not yet translated |
