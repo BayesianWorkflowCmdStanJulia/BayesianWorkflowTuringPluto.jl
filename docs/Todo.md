@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`, 110 notebooks) are being translated to Turing.jl one notebook at a time. Every translated notebook ends with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far chapters 1 to 9 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far chapters 1 to 10 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 | CmdStan notebook | Status |
 |:--|:--|
@@ -36,9 +36,9 @@ So far chapters 1 to 9 are translated (the status table below); `00-A first pass
 | 09.06-Stacking and predictive model averaging | [x] 4 models, compared with Stan (largest \|z\| 0.06); stacking weight of milk M4 1.00 |
 | 09.07-Model expansion | [x] 4 models, compared with Stan (largest \|z\| 0.07); M3t nu median 2.5 (90% 1.7, 4.1) |
 | 09.08-Exercises | [x] 6 models, compared with Stan (largest \|z\| 0.04); the ODEs solved in closed form |
-| 10.01-Degenerate analyses | [ ] not yet translated |
-| 10.05-Simulated-data experimentation | [ ] not yet translated |
-| 10.06-Exercises | [ ] not yet translated |
+| 10.01-Degenerate analyses | [x] no Stan models, ported (the simulations are not in the book) |
+| 10.05-Simulated-data experimentation | [x] 2 models, compared with Stan (largest \|z\| 0.06); hot hand 46/54, 57/43, 49/51 % as the book; least squares y = 49.4 + 1.5x |
+| 10.06-Exercises | [x] no Stan models, ported (no answers in the book) |
 | 11.01-The typical set | [ ] not yet translated |
 | 11.04-How many chains and iterations | [ ] not yet translated |
 | 11.06-How many digits to report | [ ] not yet translated |
