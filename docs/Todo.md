@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`, 110 notebooks) are being translated to Turing.jl one notebook at a time. Every translated notebook ends with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far chapters 1 to 29 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far chapters 1 to 30 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 | CmdStan notebook | Status |
 |:--|:--|
@@ -111,8 +111,8 @@ So far chapters 1 to 29 are translated (the status table below); `00-A first pas
 | 29.01-Fitting and understanding the model | [x] no Stan models: the lme4 glmer fits with MixedModels.jl, as in the CmdStan notebook; intercept and sds as in the book |
 | 29.02-Non-centered parameterizations | [x] 2 models, compared with Stan (largest \|z\| 0.13: short 200+200 runs of a non-identified and a poorly mixing model, as the book diagnoses); model 1 a -2.40 (0.41), R-hat 1.05 (book -2.8 (0.43), 1.09); model 2 sigma_item 2.45, R-hat 1.05, ESS 78 (book 2.5, 1.14, 28) |
 | 29.03-Centered parameterization and comparison to lme4 | [x] 2 models, compared with Stan (largest \|z\| 0.06 for the final run, 0.07 for the short run); sigma_item 2.42 (0.36), ESS 4823 (book 2.4 (0.33), ESS 1905); Figure 29.5 with MixedModels.jl: average 90% interval widths, respondents 2.64 (lme4 2.52), items 0.32 (lme4 0.34; book: Bayes slightly wider) |
-| 30.01-The simplified model | [ ] not yet translated |
-| 30.02-The full model | [ ] not yet translated |
+| 30.01-The simplified model | [x] 1 model, compared with Stan (largest \|z\| 0.02); L-BFGS runs take the place of Pathfinder, the closed-form Kepler solution that of the ODE solver |
+| 30.02-The full model | [x] 1 model, compared with Stan (largest \|z\| 0.06); 8 chains with a dense metric |
 | 31.01-Developing the mixture submodel | [ ] not yet translated; uses `sbc_run` (CmdStan only, see below) |
 | 31.02-Developing the logistic regression submodel | [ ] not yet translated; uses `sbc_run` (CmdStan only, see below) |
 | 31.03-Putting it together | [ ] not yet translated; uses `sbc_run` (CmdStan only, see below) |
