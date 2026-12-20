@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`, 110 notebooks) are being translated to Turing.jl one notebook at a time. Every translated notebook ends with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far chapters 1 to 6 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far chapters 1 to 8 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 | CmdStan notebook | Status |
 |:--|:--|
@@ -25,12 +25,12 @@ So far chapters 1 to 6 are translated (the status table below); `00-A first pass
 | 07.02-Causal inference as generalization | [ ] not yet translated |
 | 07.03-From inference to decision | [ ] not yet translated |
 | 07.05-Exercises | [ ] not yet translated |
-| 08.01-Displaying high-dimensional inference | [ ] not yet translated |
-| 08.02-Posterior predictive checking | [ ] not yet translated |
-| 08.03-Cross validation checking | [ ] not yet translated |
-| 08.04-Influence of individual data points | [ ] not yet translated |
-| 08.05-Influence of likelihood and prior information | [ ] not yet translated |
-| 08.06-Exercises | [ ] not yet translated |
+| 08.01-Displaying high-dimensional inference | [x] no models, ported (forecast simulations only) |
+| 08.02-Posterior predictive checking | [x] 4 models (5 fits), compared with Stan (largest \|z\| 0.05); Figure 8.5 on simulated data |
+| 08.03-Cross validation checking | [x] 1 model (2 fits), compared with Stan (largest \|z\| 0.09; `mu` of the binomial model has a bulk ESS of about 200 in both samplers); simulated data |
+| 08.04-Influence of individual data points | [x] 2 models (3 fits), compared with Stan (largest \|z\| 0.05) |
+| 08.05-Influence of likelihood and prior information | [x] 2 models (3 fits), compared with Stan (largest \|z\| 0.04); sleep study slope 11.33 (weak prior) against 2.29 (narrow prior), the prior-data conflict of Figure 8.11 |
+| 08.06-Exercises | [x] 7 models (8 fits), compared with Stan (largest \|z\| 0.05); a prior worth 56 NBA games (33, 86); three fits use 4000 draws per chain |
 | 09.03-Visualizing models in relation to each other | [ ] not yet translated |
 | 09.04-Model selection using predictive performance | [ ] not yet translated |
 | 09.06-Stacking and predictive model averaging | [ ] not yet translated |
