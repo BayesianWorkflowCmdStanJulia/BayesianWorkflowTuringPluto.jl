@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`, 110 notebooks) are being translated to Turing.jl one notebook at a time. Every translated notebook ends with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far chapters 1 to 11 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far chapters 1 to 12 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 | CmdStan notebook | Status |
 |:--|:--|
@@ -44,11 +44,11 @@ So far chapters 1 to 11 are translated (the status table below); `00-A first pas
 | 11.06-How many digits to report | [x] 1 model, compared with Stan (largest \|z\| 0.04); slope 1.94 (0.63, 3.22) per century, book 1.97 (0.673, 3.24); P(slope > 0) 0.9945, book 0.993 |
 | 11.08-Exercises | [x] 5 models, compared with Stan (largest \|z\| 0.09); exponential decay c 10.0 ± 6.8 (b = 0.2) and 21.0 ± 4.7 (c = 20), text 10 ± 6 and 21 ± 5; the Cauchy tails are underexplored when sampled directly (q99 20.4, exact 31.8) |
 | 11.09-Exercises, Gaussian process and HMC | [x] 1 model (2 fits), compared with Stan (largest \|z\| 0.13: rho, strongly autocorrelated, Monte Carlo error; single-year ages 0.07); hand-written gradient of the GP log likelihood as a ReverseDiff rule; a Laplace approximation replaces Pathfinder and fails (rho 0.12, MCMC 2.3); about 10 minutes |
-| 12.02-Discovering computational challenges | [ ] not yet translated |
-| 12.03-Failure modes and steps forward | [ ] not yet translated |
-| 12.04-Using modeling ideas to address computing problems | [ ] not yet translated |
-| 12.06-Exercises | [ ] not yet translated |
-| 12.07-Exercises, declining exponentials and treatment error models | [ ] not yet translated |
+| 12.02-Discovering computational challenges | [x] all models of the section, compared with Stan (largest \|z\| 0.04) |
+| 12.03-Failure modes and steps forward | [x] all models, compared with Stan; below 0.1 except the cases the chapter is about: the separated logistic regression and the Cauchy priors (heavy tails, \|z\| up to 0.73), the bimodal t4 model and the Poisson regression with bad starting values (chains stuck, on both sides), and the centered hierarchical model (\|z\| 0.21, a funnel) |
+| 12.04-Using modeling ideas to address computing problems | [x] all models, compared with Stan; below 0.1 except the sum of exponentials with flat priors (fails in both), with normal(0, 1) priors (\|z\| 0.15) and Lotka-Volterra with 6 data points (\|z\| 0.27, a funnel) |
+| 12.06-Exercises | [x] all models, compared with Stan; the latent-variable model does not converge for a measurement error of 5 or more in either sampler, all marginalized models agree (largest \|z\| 0.10); the latent fits (1003 parameters) take most of the run time |
+| 12.07-Exercises, declining exponentials and treatment error models | [x] all models (30 fits), compared with Stan; below 0.1 except fits that fail or hardly mix: free b2 0.2 and 0.5 (Turing's runs fail, Stan's do not), prior scales 1, 2 and 100 (\|z\| 0.11 to 0.42) |
 | 13.01-Approximations based on posterior modes | [ ] not yet translated |
 | 13.02-Variational inference and Pathfinder | [ ] not yet translated |
 | 13.03-Simulation-based inference | [ ] not yet translated |
