@@ -8,7 +8,7 @@ So far only `notebooks/BW/00-Getting started.jl` exists: the linear regression (
 |:--|:--|
 | 00-A first pass through the workflow | [x] translated as `00-Getting started` (`linreg`), compared with Stan, largest \|z\| 0.02 |
 | 01-Bayesian theory and Bayesian practice | [x] 2 models, compared with Stan (largest \|z\| 0.06: sigma of the flat-prior model, whose posterior has infinite variance); least-squares line 49.4 + 1.5x as the book; b 0.03 (sd 0.20), book 0.02 (0.20) |
-| 02-Statistical modeling and workflow | [ ] not yet translated |
+| 02-Statistical modeling and workflow | [x] 4 models (5 fits), compared with Stan (largest \|z\| 0.04); simulated data only (the chapter has no code or numbers); scenario 4 sigma 0.69 ≈ √0.5, as described |
 | 03-Computational tools | [ ] not yet translated |
 | 04-Introduction to workflow | [ ] not yet translated |
 | 05.01-Initial models and assumptions | [ ] not yet translated |
