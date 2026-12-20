@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`, 110 notebooks) are being translated to Turing.jl one notebook at a time. Every translated notebook ends with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far chapters 1 to 10 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far chapters 1 to 11 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 | CmdStan notebook | Status |
 |:--|:--|
@@ -39,11 +39,11 @@ So far chapters 1 to 10 are translated (the status table below); `00-A first pas
 | 10.01-Degenerate analyses | [x] no Stan models, ported (the simulations are not in the book) |
 | 10.05-Simulated-data experimentation | [x] 2 models, compared with Stan (largest \|z\| 0.06); hot hand 46/54, 57/43, 49/51 % as the book; least squares y = 49.4 + 1.5x |
 | 10.06-Exercises | [x] no Stan models, ported (no answers in the book) |
-| 11.01-The typical set | [ ] not yet translated |
-| 11.04-How many chains and iterations | [ ] not yet translated |
-| 11.06-How many digits to report | [ ] not yet translated |
-| 11.08-Exercises | [ ] not yet translated |
-| 11.09-Exercises, Gaussian process and HMC | [ ] not yet translated |
+| 11.01-The typical set | [x] no models, ported; entropy 141.9 and typical set (-162.0, -125.6), as the book |
+| 11.04-How many chains and iterations | [x] 2 models, compared with Stan (largest \|z\| 0.14 for tau of the centered 8 schools model, 218 divergent transitions, R-hat 1.06; non-centered 0.04) |
+| 11.06-How many digits to report | [x] 1 model, compared with Stan (largest \|z\| 0.04); slope 1.94 (0.63, 3.22) per century, book 1.97 (0.673, 3.24); P(slope > 0) 0.9945, book 0.993 |
+| 11.08-Exercises | [x] 5 models, compared with Stan (largest \|z\| 0.09); exponential decay c 10.0 ± 6.8 (b = 0.2) and 21.0 ± 4.7 (c = 20), text 10 ± 6 and 21 ± 5; the Cauchy tails are underexplored when sampled directly (q99 20.4, exact 31.8) |
+| 11.09-Exercises, Gaussian process and HMC | [x] 1 model (2 fits), compared with Stan (largest \|z\| 0.13: rho, strongly autocorrelated, Monte Carlo error; single-year ages 0.07); hand-written gradient of the GP log likelihood as a ReverseDiff rule; a Laplace approximation replaces Pathfinder and fails (rho 0.12, MCMC 2.3); about 10 minutes |
 | 12.02-Discovering computational challenges | [ ] not yet translated |
 | 12.03-Failure modes and steps forward | [ ] not yet translated |
 | 12.04-Using modeling ideas to address computing problems | [ ] not yet translated |
