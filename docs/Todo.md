@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`, 110 notebooks) are being translated to Turing.jl one notebook at a time. Every translated notebook ends with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far chapters 1 to 18 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far chapters 1 to 19 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 | CmdStan notebook | Status |
 |:--|:--|
@@ -79,10 +79,10 @@ So far chapters 1 to 18 are translated (the status table below); `00-A first pas
 | 18.02-Model extension and sensitivity analysis | [x] 4 models, compared with Stan (largest \|z\| 0.20, the binomial model again); fit_normal against beta-binomial -538.5 (33.5), as the book |
 | 18.03-Model refinement and treatment effect | [x] 2 models, compared with Stan (largest \|z\| below 0.1); fit_betabinomial2 -31.9 (10.3), book -34.3 (9.9); P(smaller expected use) 0.99, as the book |
 | 18.04-Sensitivity to the data model and predictive performance | [x] 5 models, compared with Stan (largest \|z\| 0.10); fit_normal2b -270.9 (23.4), book -269.4 (23.6); 2b against 3b -0.9 (2.5), book -0.9 (2.3) |
-| 19.01-A test with uncertain sensitivity and specificity | [ ] not yet translated |
-| 19.02-Hierarchical model for varying testing conditions | [ ] not yet translated |
-| 19.03-Prior sensitivity analysis | [ ] not yet translated |
-| 19.04-Extensions of the model | [ ] not yet translated |
+| 19.01-A test with uncertain sensitivity and specificity | [x] 2 models, compared with Stan (largest \|z\| 0.02) |
+| 19.02-Hierarchical model for varying testing conditions | [x] 2 models, compared with Stan (largest \|z\| 0.02); pi 0.016 (0.000, 0.091) and 0.013 (0.000, 0.021), book 0.016 (0.000, 0.160) and 0.013 (0.001, 0.021) |
+| 19.03-Prior sensitivity analysis | [x] 55 fits, compared with Stan at tau = (0.5, 0.5) and (1, 1) (largest \|z\| 0.12: the mean of pi at (1, 1), an undetermined right tail; the median agrees); median of pi insensitive to tau, interval sensitive, as in the book |
+| 19.04-Extensions of the model | [x] 1 model (MRP, 94 parameters), compared with Stan (largest \|z\| 0.08) |
 | 20.01-Mixture model for a time series competition | [ ] not yet translated |
 | 21.01-A series of models | [ ] not yet translated |
 | 21.02-Further model checking | [ ] not yet translated |
