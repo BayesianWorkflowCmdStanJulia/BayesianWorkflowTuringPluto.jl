@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`, 110 notebooks) are being translated to Turing.jl one notebook at a time. Every translated notebook ends with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far chapters 1 to 17 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far chapters 1 to 18 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 | CmdStan notebook | Status |
 |:--|:--|
@@ -75,10 +75,10 @@ So far chapters 1 to 17 are translated (the status table below); `00-A first pas
 | 17.02-Priors for linear multilevel models | [x] 2 models, compared with Stan (largest \|z\| 0.08); fit4 sd 32.0 / 7.1, cor 0.22, slope 11.23, sigma 25.9; book 31.72 / 7.25, 0.21, 11.26, 25.93 |
 | 17.03-Priors for generalized linear multilevel models | [x] 4 models, compared with Stan (largest \|z\| 0.06); fit5 as the book; fit_ln2 differs from the book (unfiltered data), as with Stan |
 | 17.04-Model checking | [x] 6 models (plus 9 LOO refits), compared with Stan (largest \|z\| 0.11: one varying intercept of the t model fit3t; the others up to 0.08); elpd_diff fit4 vs fit5 -12.3 (5.2), fit4 vs fit4t -40.1 (13.9), fit4t vs fit4lt -4.6 (2.2); book -10.6 (4.1), -38.7 (12.5), -3.7 (2.2) |
-| 18.01-Initial models | [ ] not yet translated |
-| 18.02-Model extension and sensitivity analysis | [ ] not yet translated |
-| 18.03-Model refinement and treatment effect | [ ] not yet translated |
-| 18.04-Sensitivity to the data model and predictive performance | [ ] not yet translated |
+| 18.01-Initial models | [x] 3 models, compared with Stan (largest \|z\| 0.20: the binomial model, low ESS in both samplers; the others below 0.1) |
+| 18.02-Model extension and sensitivity analysis | [x] 4 models, compared with Stan (largest \|z\| 0.20, the binomial model again); fit_normal against beta-binomial -538.5 (33.5), as the book |
+| 18.03-Model refinement and treatment effect | [x] 2 models, compared with Stan (largest \|z\| below 0.1); fit_betabinomial2 -31.9 (10.3), book -34.3 (9.9); P(smaller expected use) 0.99, as the book |
+| 18.04-Sensitivity to the data model and predictive performance | [x] 5 models, compared with Stan (largest \|z\| 0.10); fit_normal2b -270.9 (23.4), book -269.4 (23.6); 2b against 3b -0.9 (2.5), book -0.9 (2.3) |
 | 19.01-A test with uncertain sensitivity and specificity | [ ] not yet translated |
 | 19.02-Hierarchical model for varying testing conditions | [ ] not yet translated |
 | 19.03-Prior sensitivity analysis | [ ] not yet translated |
