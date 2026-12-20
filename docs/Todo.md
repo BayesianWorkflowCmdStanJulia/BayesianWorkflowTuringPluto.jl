@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`, 110 notebooks) are being translated to Turing.jl one notebook at a time. Every translated notebook ends with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far chapters 1 to 5 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far chapters 1 to 6 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 | CmdStan notebook | Status |
 |:--|:--|
@@ -16,11 +16,11 @@ So far chapters 1 to 5 are translated (the status table below); `00-A first pass
 | 05.09-Prior predictive checking | [x] no models, ported (prior simulation only) |
 | 05.10-Tail behavior | [x] 3 models (6 fits), compared with Stan (largest \|z\| 0.03); Cauchy prior theta 1.28 and 9.78, book 1.3 and 9.8; bias model (ybar = 10) theta 0.20, bias 9.58, book 0.2 and 9.6 |
 | 05.11-Exercises | [x] 4 models (7 fits), compared with Stan (largest \|z\| 0.09); beta blockers odds ratio 0.559, 95% (0.33, 0.90); rounding model sigma 0.060, against 0.070 treated as exact (true 0.04) |
-| 06.01-Simulation to express inference | [ ] not yet translated |
-| 06.02-Point estimates and uncertainties | [ ] not yet translated |
-| 06.03-Measurement error experiment | [ ] not yet translated |
-| 06.04-Simulating a process and inference | [ ] not yet translated |
-| 06.05-Exercises | [ ] not yet translated |
+| 06.01-Simulation to express inference | [x] 3 models, compared with Stan (largest \|z\| 0.04); 80% intervals a (45.7, 51.5), b (1.73, 2.78), a/b (16.6, 29.5), book (47.6, 52.3), (1.5, 2.3), (20.6, 34.8) (the simulated data differ) |
+| 06.02-Point estimates and uncertainties | [x] 4 models, compared with Stan (largest \|z\| 0.05); bioassay slope central 90% (2.74, 10.84), shortest (2.11, 10.01); the shortest interval of tau reaches 0 (the book gives no numbers) |
+| 06.03-Measurement error experiment | [x] no Stan models (least squares), ported; the slope is attenuated from 0.3 to about 0.1, as in Figure 6.3 |
+| 06.04-Simulating a process and inference | [x] 4 fits of one model (4 scenarios), compared with Stan (largest \|z\| 0.05); regression estimates 10.9 ± 0.6, 11.3 ± 0.8, 10.9 ± 0.8, 9.7 ± 1.0, book 9.7 ± 0.6, 9.7 ± 0.8, 10.5 ± 0.8, 7.3 ± 0.9 (the simulated data differ) |
+| 06.05-Exercises | [x] 4 models, compared with Stan (largest \|z\| 0.09); `mixed_obs` and the log-scale Latin square compared with 5000 draws per chain |
 | 07.01-Poststratification | [ ] not yet translated |
 | 07.02-Causal inference as generalization | [ ] not yet translated |
 | 07.03-From inference to decision | [ ] not yet translated |
