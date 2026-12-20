@@ -1,0 +1,662 @@
+### A Pluto.jl notebook ###
+# v1.1.0
+
+using Markdown
+using InteractiveUtils
+
+# ╔═╡ 3c69ea33-e6fe-43b6-9268-4e48d3086cf0
+using Pkg
+
+# ╔═╡ dad3d795-3679-4275-9cac-1eef4aa2b22a
+Pkg.activate(expanduser("~/.julia/dev/BayesianWorkflowTuringPluto"))
+
+# ╔═╡ 1fbf171c-8b55-46a3-b090-c6ee1ba2d426
+begin
+	# Graphics related packages
+	using CairoMakie
+
+	# Support functions, Bayesian Workflow data and Turing.jl
+	using BayesianWorkflowTuringPlutoSupport
+end
+
+# ╔═╡ 6820510a-9501-46ec-a253-f174835c6276
+md" ## Chapter 24.5 - Leave-one-out cross validation model checking and comparison, roaches: zero-inflated negative binomial model."
+
+# ╔═╡ f92bf8ed-20eb-46bd-b39d-69b75ed7a24f
+md" ##### Set page layout for notebook."
+
+# ╔═╡ 044cd8d7-d44c-4107-a051-fbcc37fd21b3
+notebook_layout()
+
+# ╔═╡ 6e1188a0-f785-464e-87aa-647841bb21ea
+md"""
+Section 24.5 of the book: a zero-inflated negative binomial model, its calibration, the treatment effect as a ratio of expected numbers of roaches, prior sensitivity, and the predictive relevance of the treatment.
+
+The Stan program of the CmdStan notebook is translated to a Turing.jl model (shown below the Stan code); the Stan program itself runs only in the comparison section at the end of the notebook (`BWP_STAN=true`).
+"""
+
+
+# ╔═╡ 1ee0a231-4ad7-4329-b243-070f5b1000d3
+begin
+	roaches = CSV.read(bw_datadir("roaches", "roaches.csv"), DataFrame)
+	roaches.sqrt_roach1 = sqrt.(roaches.roach1)
+	X_full = hcat(roaches.sqrt_roach1, roaches.treatment, roaches.senior)
+	y = roaches.y
+	N = length(y)
+	(apartments = N, zeros = mean(y .== 0), max = maximum(y))
+end
+
+# ╔═╡ 74274378-7c63-4c46-989a-47173bcc55a8
+md"
+### The models
+
+One Stan program for the four models of the chapter, with `brms`-like priors: ``t_3(0, 2.5)`` on the intercept for centered predictors, normal(0, 1) on the coefficients, inverse-gamma(0.4, 0.3) on the negative binomial shape, ``t_3^+(0, 2.5)`` on the scale of the varying intercepts, and normal(0, 1) on the zero-inflation intercept and coefficients. The log of the exposure is an offset (also in the zero-inflation part, as in the book's `brms` formula). The likelihood weights `w` allow leaving observations out for exact LOO and ``K``-fold cross validation. For the varying-intercept model, `log_lik` integrates each intercept out with `integrate_1d` (Section 24.4) and `log_lik_cond` is conditional on it; `y_loorep` draws a new intercept. `ratio` is the expected number of roaches with vs. without treatment, over the 262 apartments.
+"
+
+# ╔═╡ 81ba26ab-7876-4076-a5a6-07bd17d858e8
+md"""###### The Stan program of the CmdStan notebook (`stan_roaches`, run in the comparison section at the end):
+```stan
+functions {
+  // normal prior of a varying intercept times its Poisson likelihood, to integrate the intercept out
+  real integrand(real z, real notused, array[] real theta, array[] real X_i, array[] int y_i) {
+    real p = exp(normal_lpdf(z | 0, theta[1]) + poisson_log_lpmf(y_i[1] | z + theta[2]));
+    return (is_inf(p) || is_nan(p)) ? 0 : p;
+  }
+  // Poisson and negative binomial draws, with the rate capped below the limit of poisson_rng
+  int pois_rng(real eta) {
+    return poisson_rng(fmin(exp(eta), 1e9));
+  }
+  int nb_rng(real eta, real shape) {
+    return poisson_rng(fmin(gamma_rng(shape, shape / exp(eta)), 1e9));
+  }
+  real roach_lpmf(int y, int family, real eta, real shape, real eta_zi) {
+    if (family == 1 || family == 3) return poisson_log_lpmf(y | eta);
+    if (family == 2) return neg_binomial_2_log_lpmf(y | eta, shape);
+    if (y == 0)
+      return log_sum_exp(log_inv_logit(eta_zi), log1m_inv_logit(eta_zi) + neg_binomial_2_log_lpmf(0 | eta, shape));
+    return log1m_inv_logit(eta_zi) + neg_binomial_2_log_lpmf(y | eta, shape);
+  }
+}
+data {
+  int<lower=1, upper=4> family;   // 1 Poisson, 2 negative binomial, 3 Poisson with varying intercepts, 4 zero-inflated negative binomial
+  int<lower=1> N;
+  int<lower=0> K;
+  matrix[N, K] X;
+  array[N] int<lower=0> y;
+  vector[N] offs;                  // log(exposure2)
+  vector<lower=0>[N] w;            // likelihood weights, 0 leaves an observation out
+  int<lower=0, upper=K> k_treat;   // column of the treatment indicator (0: none)
+  real<lower=0> reltol;            // relative tolerance of integrate_1d
+}
+transformed data {
+  int is_nb = family == 2 || family == 4;
+  int is_vi = family == 3;
+  int is_zi = family == 4;
+  row_vector[K] Xmean;
+  matrix[N, K] Xc;
+  for (k in 1:K) {
+    Xmean[k] = mean(X[, k]);
+    Xc[, k] = X[, k] - Xmean[k];
+  }
+}
+parameters {
+  real Intercept;                        // for centered predictors, as brms
+  vector[K] b;
+  array[is_nb] real<lower=0> shape;
+  array[is_vi] real<lower=0> sd_id;
+  vector[is_vi ? N : 0] z_id;
+  array[is_zi] real zi_Intercept;
+  vector[is_zi ? K : 0] b_zi;
+}
+transformed parameters {
+  vector[N] eta_fixed = Intercept + Xc * b + offs;
+  vector[N] eta = is_vi ? eta_fixed + sd_id[1] * z_id : eta_fixed;
+  vector[N] eta_zi = is_zi ? zi_Intercept[1] + Xc * b_zi + offs : rep_vector(0, N);
+  real shape_ = is_nb ? shape[1] : 1;
+  real lprior = student_t_lpdf(Intercept | 3, 0, 2.5) + normal_lpdf(b | 0, 1);
+  if (is_nb) lprior += inv_gamma_lpdf(shape[1] | 0.4, 0.3);
+  if (is_vi) lprior += student_t_lpdf(sd_id[1] | 3, 0, 2.5);
+  if (is_zi) lprior += normal_lpdf(zi_Intercept[1] | 0, 1) + normal_lpdf(b_zi | 0, 1);
+}
+model {
+  target += lprior;
+  z_id ~ std_normal();
+  for (i in 1:N) target += w[i] * roach_lpmf(y[i] | family, eta[i], shape_, eta_zi[i]);
+}
+generated quantities {
+  real b_Intercept = Intercept - Xmean * b;
+  vector[N] log_lik;           // for family 3 with the varying intercept integrated out
+  vector[N] log_lik_cond;      // conditional on the varying intercepts
+  array[N] int y_rep;
+  array[N] int y_loorep;       // family 3: a new varying intercept, for integrated LOO
+  real ratio = 0;              // expected roaches with vs without treatment
+  for (i in 1:N) {
+    log_lik_cond[i] = roach_lpmf(y[i] | family, eta[i], shape_, eta_zi[i]);
+    if (is_vi) {
+      log_lik[i] = log(integrate_1d(integrand, negative_infinity(), positive_infinity(),
+                                    {sd_id[1], eta_fixed[i]}, {0.0}, {y[i]}, reltol));
+      y_loorep[i] = pois_rng(normal_rng(0, sd_id[1]) + eta_fixed[i]);
+    } else {
+      log_lik[i] = log_lik_cond[i];
+    }
+    if (family == 1 || family == 3) y_rep[i] = pois_rng(eta[i]);
+    else if (is_zi && bernoulli_logit_rng(eta_zi[i])) y_rep[i] = 0;
+    else y_rep[i] = nb_rng(eta[i], shape_);
+    if (!is_vi) y_loorep[i] = y_rep[i];
+  }
+  if (k_treat > 0) {
+    real e0 = 0;
+    real e1 = 0;
+    for (i in 1:N) {
+      real d = -b[k_treat] * X[i, k_treat];
+      real p0 = is_zi ? 1 - inv_logit(eta_zi[i] - b_zi[k_treat] * X[i, k_treat]) : 1;
+      real p1 = is_zi ? 1 - inv_logit(eta_zi[i] + b_zi[k_treat] * (1 - X[i, k_treat])) : 1;
+      e0 += p0 * exp(eta[i] + d);
+      e1 += p1 * exp(eta[i] + d + b[k_treat]);
+    }
+    ratio = e1 / e0;
+  }
+}
+```
+###### The Turing translation (below): the data are the NamedTuple that is passed to Stan (`roach_data`), and `roach_transformed(data)` adds the results of the `transformed data` block (the centered predictors). As in Stan, one model serves the four families, and the parameters that only some families have are vectors of length 1 that are in the model only for these families, so the draws are named `shape.1`, `sd_id.1`, `z_id.1`, …, `zi_Intercept.1` and `b_zi.1`, … as in Stan. `poisson_log_lpmf` and `neg_binomial_2_log_lpmf` come with the support package; Stan's `log_inv_logit(x)` is `-log1pexp(-x)` and `log1m_inv_logit(x)` is `-log1pexp(x)`; `student_t(3, 0, 2.5)` is `LocationScale(0, 2.5, TDist(3))` (truncated at 0 for `sd_id`) and `inv_gamma(0.4, 0.3)` is `InverseGamma(0.4, 0.3)`. The log likelihood is added with `@addlogprob!`, because of the weights `w`. The Poisson, negative binomial and zero-inflated models (4 to 9 parameters) use ForwardDiff and a loop over the apartments; the varying-intercept model (266 parameters) writes its log likelihood with vectors and uses ReverseDiff with a compiled tape (the `if`s depend on the data only). `loglik_terms` is Stan's `log_lik_cond`. The `transformed parameters` and `generated quantities` are computed from the draws by `roach_gq` (in `fit_roach`, below the model); Stan's `integrate_1d` becomes adaptive Gauss-Hermite quadrature (`log_lik_integrated`), as the project has no quadrature package."""
+
+
+# ╔═╡ a32ab2f6-1d81-4be2-ac68-d5a26b22c850
+begin
+	# the transformed data block: the centered predictors
+	function roach_transformed(d)
+		Xmean = vec(mean(d.X; dims = 1))
+		merge(d, (Xmean = Xmean, Xc = d.X .- Xmean'))
+	end
+	log_inv_logit(x) = -log1pexp(-x)
+	log1m_inv_logit(x) = -log1pexp(x)
+	function roach_lpmf(y, family, eta, shape, eta_zi)
+		(family == 1 || family == 3) && return poisson_log_lpmf(y, eta)
+		family == 2 && return neg_binomial_2_log_lpmf(y, eta, shape)
+		y == 0 && return logaddexp(log_inv_logit(eta_zi),
+			log1m_inv_logit(eta_zi) + neg_binomial_2_log_lpmf(0, eta, shape))
+		log1m_inv_logit(eta_zi) + neg_binomial_2_log_lpmf(y, eta, shape)
+	end
+	# transformed parameters
+	eta_fixed(m, θ) = θ.Intercept .+ m.Xc * θ.b .+ m.offs
+	eta_all(m, θ) = m.family == 3 ? eta_fixed(m, θ) .+ θ.sd_id[1] .* θ.z_id : eta_fixed(m, θ)
+	eta_zi(m, θ) = m.family == 4 ? θ.zi_Intercept[1] .+ m.Xc * θ.b_zi .+ m.offs : zeros(length(m.y))
+	shape_(m, θ) = m.family in (2, 4) ? θ.shape[1] : 1.0
+	function lprior(m, θ)
+		lp = logpdf(LocationScale(0, 2.5, TDist(3)), θ.Intercept) + sum(bk -> logpdf(Normal(0, 1), bk), θ.b)
+		m.family in (2, 4) && (lp += logpdf(InverseGamma(0.4, 0.3), θ.shape[1]))
+		m.family == 3 && (lp += logpdf(LocationScale(0, 2.5, TDist(3)), θ.sd_id[1]))
+		m.family == 4 && (lp += logpdf(Normal(0, 1), θ.zi_Intercept[1]) +
+			sum(bk -> logpdf(Normal(0, 1), bk), θ.b_zi))
+		lp
+	end
+	# Stan's log_lik_cond (conditional on the varying intercepts)
+	function loglik_terms(m, θ)
+		eta, ezi, shape = eta_all(m, θ), eta_zi(m, θ), shape_(m, θ)
+		[roach_lpmf(m.y[i], m.family, eta[i], shape, ezi[i]) for i in eachindex(m.y)]
+	end
+	# family: 1 Poisson, 2 negative binomial, 3 Poisson with varying intercepts, 4 zero-inflated NB
+	@model function roach(m)
+		Intercept ~ LocationScale(0, 2.5, TDist(3))
+		b ~ filldist(Normal(0, 1), m.K)
+		θ = (; Intercept, b)
+		if m.family == 2 || m.family == 4
+			shape ~ filldist(InverseGamma(0.4, 0.3), 1)
+			θ = merge(θ, (; shape))
+		end
+		if m.family == 3
+			sd_id ~ filldist(truncated(LocationScale(0, 2.5, TDist(3)); lower = 0), 1)
+			z_id ~ filldist(Normal(0, 1), m.N)
+			θ = merge(θ, (; sd_id, z_id))
+		end
+		if m.family == 4
+			zi_Intercept ~ filldist(Normal(0, 1), 1)
+			b_zi ~ filldist(Normal(0, 1), m.K)
+			θ = merge(θ, (; zi_Intercept, b_zi))
+		end
+		if m.family == 3
+			# Poisson with varying intercepts, with vectors for ReverseDiff
+			# (the constant -loggamma(y + 1) of the Poisson log probability is left out)
+			eta = eta_all(m, θ)
+			@addlogprob! dot(m.w .* m.y, eta) - dot(m.w, exp.(eta))
+		else
+			@addlogprob! dot(m.w, loglik_terms(m, θ))
+		end
+	end
+	nuts_rd = NUTS(1000, 0.8; adtype = AutoReverseDiff(; compile = true))
+end;
+
+
+# ╔═╡ 3b03b680-7845-4bd3-be1d-a89d34b1d37e
+# Stan's integrate_1d for this integrand.
+# log ∫ normal(z | 0, sd) poisson_log(y | z + eta) dz by adaptive Gauss-Hermite quadrature:
+# 30 nodes, centered at the mode of the (concave) log integrand and scaled by its curvature.
+begin
+	gh_nodes = gauss_hermite(30)
+	function log_lik_integrated(y, sd, eta; gh = gh_nodes)
+		f(z) = -z^2 / (2sd^2) - log(sd) - log(2π) / 2 + poisson_log_lpmf(y, z + eta)
+		# Newton steps (halved while they do not increase f) to the mode
+		z = y > 0 ? clamp(log(y) - eta, -10sd, 10sd) : 0.0
+		for _ in 1:100
+			step = (-z / sd^2 + y - exp(z + eta)) / (-1 / sd^2 - exp(z + eta))
+			while f(z - step) < f(z) - 1e-12 && abs(step) > 1e-12
+				step /= 2
+			end
+			z -= step
+			abs(step) < 1e-10 && break
+		end
+		s = sqrt(2) / sqrt(1 / sd^2 + exp(z + eta))
+		# log of the sum of exp(log(w_k) + x_k^2 + f(z + s x_k)), accumulated without allocating
+		mx, acc = -Inf, 0.0
+		for (x, w) in zip(gh...)
+			v = log(w) + x^2 + f(z + s * x)
+			v > mx ? (acc = acc * exp(mx - v) + 1; mx = v) : (acc += exp(v - mx))
+		end
+		mx + log(acc) + log(s)
+	end
+end;
+
+# ╔═╡ 7ca8fdf6-3f50-443c-b486-b1691de34e12
+begin
+	# the data passed to Stan; `roach(roach_transformed(data))` is the Turing model
+	roach_data(family; X = X_full, k_treat = 2) = (family = family, N = N, K = size(X, 2), X = X, y = y,
+		offs = log.(roaches.exposure2), w = ones(N), k_treat = k_treat, reltol = 1e-6)
+	lme(x) = maximum(x) + log(mean(exp.(x .- maximum(x))))
+	# Stan's pois_rng and nb_rng: the rate capped below the limit of poisson_rng
+	pois_rng(rng, eta) = rand(rng, Poisson(min(exp(eta), 1e9)))
+	nb_rng(rng, eta, shape) = rand(rng, Poisson(min(rand(rng, Gamma(shape, exp(eta) / shape)), 1e9)))
+	# Stan's generated quantities for one draw θ
+	function roach_gq(m, θ, rng)
+		eta, ezi, shape = eta_all(m, θ), eta_zi(m, θ), shape_(m, θ)
+		log_lik_cond = loglik_terms(m, θ)
+		log_lik = m.family == 3 ?
+			[log_lik_integrated(m.y[i], θ.sd_id[1], ef) for (i, ef) in enumerate(eta_fixed(m, θ))] : log_lik_cond
+		y_rep = map(eachindex(m.y)) do i
+			m.family in (1, 3) && return pois_rng(rng, eta[i])
+			m.family == 4 && rand(rng) < logistic(ezi[i]) && return 0
+			nb_rng(rng, eta[i], shape)
+		end
+		y_loorep = m.family == 3 ?
+			[pois_rng(rng, rand(rng, Normal(0, θ.sd_id[1])) + ef) for ef in eta_fixed(m, θ)] : y_rep
+		ratio = 0.0
+		if m.k_treat > 0
+			k, e0, e1 = m.k_treat, 0.0, 0.0
+			for i in eachindex(m.y)
+				x = m.X[i, k]
+				d = -θ.b[k] * x
+				p0 = m.family == 4 ? 1 - logistic(ezi[i] - θ.b_zi[k] * x) : 1.0
+				p1 = m.family == 4 ? 1 - logistic(ezi[i] + θ.b_zi[k] * (1 - x)) : 1.0
+				e0 += p0 * exp(eta[i] + d)
+				e1 += p1 * exp(eta[i] + d + θ.b[k])
+			end
+			ratio = e1 / e0
+		end
+		(b_Intercept = θ.Intercept - dot(m.Xmean, θ.b), lprior = lprior(m, θ), ratio = ratio,
+		 log_lik = log_lik, log_lik_cond = log_lik_cond, y_rep = y_rep, y_loorep = y_loorep)
+	end
+	# fit a model and compute its generated quantities: the draws (with b_Intercept, lprior and
+	# ratio added), the draws × observations matrices and the PSIS-LOO values of log_lik
+	function fit_roach(data; seed = 1, kwargs...)
+		m = roach_transformed(data)
+		chn = turing_sample(roach(m); rng = Xoshiro(seed), sampler = m.family == 3 ? nuts_rd : NUTS(1000, 0.8), kwargs...)
+		post = posterior_df(chn)
+		rng = Xoshiro(seed + 1000)
+		gq = [roach_gq(m, θ, rng) for θ in draws_nt(chn)]
+		for v in (:b_Intercept, :lprior, :ratio)
+			post[!, v] = getfield.(gq, v)
+		end
+		mat(v) = permutedims(reduce(hcat, getfield.(gq, v)))
+		log_lik = mat(:log_lik)
+		_, loos, ks = psisloo(log_lik)
+		(m = m, chn = chn, post = post, log_lik = log_lik, log_lik_cond = mat(:log_lik_cond),
+		 y_rep = mat(:y_rep), y_loorep = mat(:y_loorep), loos = loos, ks = ks)
+	end
+	# the posterior means of the parameters as a NamedTuple, to start the refits
+	function post_means(chn)
+		θs = draws_nt(chn)
+		NamedTuple(k => mean([θ[k] for θ in θs]) for k in keys(first(θs)))
+	end
+	# exact refits (as reloo in brms) for the observations with Pareto k above 0.7; every chain
+	# starts at the posterior means of the fit to all data
+	function reloo(fit; threshold = 0.7, seed = 1, kwargs...)
+		bad = findall(>(threshold), fit.ks)
+		loos = copy(fit.loos)
+		init = post_means(fit.chn)
+		for i in bad
+			w = ones(N); w[i] = 0
+			mi = merge(fit.m, (w = w,))
+			chn = turing_sample(roach(mi); rng = Xoshiro(seed), sampler = mi.family == 3 ? nuts_rd : NUTS(1000, 0.8), init, kwargs...)
+			loos[i] = lme([loglik_terms(mi, θ)[i] for θ in draws_nt(chn)])
+		end
+		(loos = loos, refits = length(bad))
+	end
+	# K-fold cross validation with random folds (the same folds as the CmdStan notebook)
+	function kfold(data; K = 10, seed = 1, kwargs...)
+		fold = shuffle(Xoshiro(seed), repeat(1:K; outer = cld(N, K))[1:N])
+		elpds = zeros(N)
+		for k in 1:K
+			fit = fit_roach(merge(data, (w = Float64.(fold .!= k),)); seed, kwargs...)
+			out = findall(==(k), fold)
+			elpds[out] = [lme(c) for c in eachcol(fit.log_lik[:, out])]
+		end
+		(elpds = elpds,)
+	end
+end;
+
+
+# ╔═╡ 5c9b3336-5932-4ce0-8a7f-f18e640022dd
+begin
+	uniform_weights(n_draws) = fill(1 / n_draws, n_draws, N)
+	# kernel density estimates of the data and 20 replicated datasets, square root scale on x
+	function dens_overlay!(ax, yrep, y)
+		for s in round.(Int, range(1, size(yrep, 1); length = 20))
+			d = kde(Float64.(yrep[s, :]); boundary = (0, 450))
+			lines!(ax, d.x, d.density; color = (:lightblue, 0.6))
+		end
+		d = kde(Float64.(y); boundary = (0, 450))
+		lines!(ax, d.x, d.density; color = :darkblue, linewidth = 2)
+		xlims!(ax, 0, 400)
+		ax
+	end
+	# observations and 50% and 90% posterior predictive intervals, square root scale
+	function intervals!(ax, yrep, y)
+		q(p) = [quantile(c, p) for c in eachcol(yrep)]
+		rangebars!(ax, 1:N, q(0.05), q(0.95); color = (:lightblue, 0.7))
+		rangebars!(ax, 1:N, q(0.25), q(0.75); color = :steelblue, linewidth = 2)
+		scatter!(ax, 1:N, y; color = :black, markersize = 4)
+		ax
+	end
+	# densities of the coefficients
+	function coef_densities!(ax, post, vars)
+		for (k, v) in enumerate(vars)
+			d = kde(post[:, v])
+			band!(ax, d.x, fill(k, length(d.x)), k .+ 0.8 .* d.density ./ maximum(d.density); color = (:steelblue, 0.6))
+		end
+		vlines!(ax, 0; color = :grey)
+		ax.yticks = (1:length(vars), vars)
+		ax
+	end
+	# LOO probability of a nonzero count, from (replicated) draws and PSIS weights
+	loo_nonzero(yrep, W) = vec(sum(W .* (yrep .> 0); dims = 1))
+end;
+
+# ╔═╡ 60ae9114-f2c4-48e8-84b7-872e1a3736df
+begin
+	fit_p = fit_roach(roach_data(1))
+	fit_nb = fit_roach(roach_data(2))
+	fit_zinb = fit_roach(roach_data(4))
+	reloo_zinb = reloo(fit_zinb)
+	reloo_nb = reloo(fit_nb)
+	(high_k = count(>(0.7), fit_zinb.ks), elpd_loo = sum(reloo_zinb.loos), p_loo = sum(lme.(eachcol(fit_zinb.log_lik))) - sum(reloo_zinb.loos),
+	 comparison = loo_compare(["Zero-inflated negative binomial" => reloo_zinb.loos, "Negative binomial" => reloo_nb.loos]))
+end
+
+# ╔═╡ 3c384691-e67d-412e-84a1-d3059bd65c50
+md"
+The book: ``-859.1`` (se 37.8), ``p_\text{loo} = 10.2`` (9 parameters), and the negative binomial model ``-23.0`` (7.0). Here ``-858.8``, ``p_\text{loo} = 10.0``, with one refit for each of the two models, and ``-23.1`` (6.9): the zero-inflated model predicts clearly better.
+
+#### Figure 24.18: PAV-adjusted reliability diagram of the LOO probabilities of a nonzero count, zero-inflated negative binomial model.
+"
+
+# ╔═╡ 0571b4ff-1451-4c93-ac36-c2726fcb8cb0
+let f = Figure(; size = (500, 500))
+	W = psis_weights(fit_zinb.log_lik)[1]
+	reliability_diagram!(Axis(f[1, 1]; xlabel = "Predicted probability of non-zero", ylabel = "Conditional event probabilities", aspect = 1),
+		loo_nonzero(fit_zinb.y_rep, W), y .> 0)
+	f
+end
+
+# ╔═╡ 3579c29e-125e-455e-857d-49bdbd0b8325
+md"
+Better calibrated than the negative binomial model (Figure 24.11).
+
+### Posterior analysis
+
+#### Figure 24.19: marginal posteriors of the coefficients of both parts of the model.
+"
+
+# ╔═╡ 794ddb8e-caa1-4b5e-93c1-5b5b03f5ef78
+let f = Figure(; size = (650, 420))
+	ax = coef_densities!(Axis(f[1, 1]), fit_zinb.post, ["b.1", "b.2", "b.3", "b_zi.1", "b_zi.2", "b_zi.3"])
+	ax.yticks = (1:6, ["b_sqrt_roach1", "b_treatment", "b_senior", "b_zi_sqrt_roach1", "b_zi_treatment", "b_zi_senior"])
+	f
+end
+
+# ╔═╡ 8a9e914e-f1af-43cc-9e11-8b0996a5eb9c
+md"
+The negative binomial coefficients are similar to those of the plain negative binomial model; the zero-inflation coefficients have opposite signs, as they predict the extra zeros. The treatment effect is divided between the two parts, so we summarize it by the ratio of the expected numbers of roaches with and without treatment for the 262 apartments.
+
+#### Figures 24.20 and 24.21: posterior of the ratio of expected roaches with vs. without treatment, for the zero-inflated negative binomial model, and compared with the Poisson and negative binomial models.
+"
+
+# ╔═╡ ef062e1a-1c17-4f81-968f-d6d156058cb9
+let f = Figure(; size = (1000, 380))
+	ax1 = Axis(f[1, 1]; xlabel = "Ratio of roaches with vs without treatment", title = "ZINB")
+	hideydecorations!(ax1)
+	hist!(ax1, fit_zinb.post.ratio; bins = 50, color = (:steelblue, 0.6))
+	ax2 = Axis(f[1, 2]; xlabel = "Ratio of roaches with vs without treatment")
+	for (k, (label, fit)) in enumerate([("Poisson", fit_p), ("NB", fit_nb), ("ZINB", fit_zinb)])
+		d = kde(fit.post.ratio)
+		band!(ax2, d.x, fill(k, length(d.x)), k .+ 0.8 .* d.density ./ maximum(d.density); color = (:steelblue, 0.6))
+	end
+	ax2.yticks = (1:3, ["Poisson", "NB", "ZINB"])
+	linkxaxes!(ax1, ax2)
+	xlims!(ax2, 0, 1)
+	f
+end
+
+# ╔═╡ 35f1b188-e217-4c03-bba6-886c65b77457
+DataFrame([(model = m, mean = mean(f.post.ratio), q05 = quantile(f.post.ratio, 0.05), q95 = quantile(f.post.ratio, 0.95))
+	for (m, f) in [("Poisson", fit_p), ("NB", fit_nb), ("ZINB", fit_zinb)]])
+
+# ╔═╡ 4efa4d29-0791-49c5-a868-f66087d76e6d
+md"
+All models show a benefit of treatment. The Poisson posterior is too narrow (overconfident); the negative binomial and zero-inflated negative binomial posteriors are similar. With randomized treatment, the ratio has a causal interpretation.
+
+### Prior sensitivity
+
+Power-scaling sensitivity of the ratio (the change of its posterior mean between ``\alpha = 0.8`` and 1.25, in posterior sds; the book uses `priorsense`'s CJS distance: prior 0.04, likelihood 0.13):
+"
+
+# ╔═╡ 4222c4a5-8482-48bf-a561-347b4157237e
+let post = fit_zinb.post
+	ll = vec(sum(fit_zinb.log_lik; dims = 2))
+	shift(x, lr) = (sum(importance_weights(0.25 .* lr)[1] .* x) - sum(importance_weights(-0.2 .* lr)[1] .* x)) / std(x)
+	(prior = shift(post.ratio, post.lprior), likelihood = shift(post.ratio, ll))
+end
+
+# ╔═╡ f9e3fab2-69ea-49a1-9f6d-7351e855a5fb
+md"
+No prior sensitivity, and the likelihood is informative.
+
+### Predictive relevance of the treatment
+"
+
+# ╔═╡ 00039a16-667e-4e50-b46e-801afe6059df
+begin
+	data_m2 = roach_data(4; X = X_full[:, [1, 3]], k_treat = 0)
+	fit_m2 = fit_roach(data_m2)
+	reloo_m2 = reloo(fit_m2)
+	loo_compare(["ZINB full model" => reloo_zinb.loos, "ZINB without treatment" => reloo_m2.loos])
+end
+
+# ╔═╡ 532734bc-78cd-4c68-bf22-dd6b09cada36
+md"
+The book: ``-8.4`` (4.6); here ``-8.7`` (4.6). So including the treatment improves the predictive performance with about 97% probability (`p_better` of the model without treatment is about 0.03). The normal approximation can be trusted: more than 100 observations, a difference larger than 4, and no clear outliers. Still, the posterior of the treatment effect is more informative than a comparison of predictive performance for single new observations.
+"
+
+# ╔═╡ d63a995f-ac27-4679-a860-517bb66b8ef5
+md" ### Comparison with Stan.
+
+###### The Stan program of the CmdStan notebook, run with CmdStan.jl for the four models of this notebook, and the posteriors (parameters, `b_Intercept`, `lprior` and `ratio`) side by side. Set `BWP_STAN=true` (and have a CmdStan installation) to run it."
+
+# ╔═╡ 5e4637e4-7498-4b08-89ec-a7b4bd81feff
+stan_roaches = "
+functions {
+  // normal prior of a varying intercept times its Poisson likelihood, to integrate the intercept out
+  real integrand(real z, real notused, array[] real theta, array[] real X_i, array[] int y_i) {
+    real p = exp(normal_lpdf(z | 0, theta[1]) + poisson_log_lpmf(y_i[1] | z + theta[2]));
+    return (is_inf(p) || is_nan(p)) ? 0 : p;
+  }
+  // Poisson and negative binomial draws, with the rate capped below the limit of poisson_rng
+  int pois_rng(real eta) {
+    return poisson_rng(fmin(exp(eta), 1e9));
+  }
+  int nb_rng(real eta, real shape) {
+    return poisson_rng(fmin(gamma_rng(shape, shape / exp(eta)), 1e9));
+  }
+  real roach_lpmf(int y, int family, real eta, real shape, real eta_zi) {
+    if (family == 1 || family == 3) return poisson_log_lpmf(y | eta);
+    if (family == 2) return neg_binomial_2_log_lpmf(y | eta, shape);
+    if (y == 0)
+      return log_sum_exp(log_inv_logit(eta_zi), log1m_inv_logit(eta_zi) + neg_binomial_2_log_lpmf(0 | eta, shape));
+    return log1m_inv_logit(eta_zi) + neg_binomial_2_log_lpmf(y | eta, shape);
+  }
+}
+data {
+  int<lower=1, upper=4> family;   // 1 Poisson, 2 negative binomial, 3 Poisson with varying intercepts, 4 zero-inflated negative binomial
+  int<lower=1> N;
+  int<lower=0> K;
+  matrix[N, K] X;
+  array[N] int<lower=0> y;
+  vector[N] offs;                  // log(exposure2)
+  vector<lower=0>[N] w;            // likelihood weights, 0 leaves an observation out
+  int<lower=0, upper=K> k_treat;   // column of the treatment indicator (0: none)
+  real<lower=0> reltol;            // relative tolerance of integrate_1d
+}
+transformed data {
+  int is_nb = family == 2 || family == 4;
+  int is_vi = family == 3;
+  int is_zi = family == 4;
+  row_vector[K] Xmean;
+  matrix[N, K] Xc;
+  for (k in 1:K) {
+    Xmean[k] = mean(X[, k]);
+    Xc[, k] = X[, k] - Xmean[k];
+  }
+}
+parameters {
+  real Intercept;                        // for centered predictors, as brms
+  vector[K] b;
+  array[is_nb] real<lower=0> shape;
+  array[is_vi] real<lower=0> sd_id;
+  vector[is_vi ? N : 0] z_id;
+  array[is_zi] real zi_Intercept;
+  vector[is_zi ? K : 0] b_zi;
+}
+transformed parameters {
+  vector[N] eta_fixed = Intercept + Xc * b + offs;
+  vector[N] eta = is_vi ? eta_fixed + sd_id[1] * z_id : eta_fixed;
+  vector[N] eta_zi = is_zi ? zi_Intercept[1] + Xc * b_zi + offs : rep_vector(0, N);
+  real shape_ = is_nb ? shape[1] : 1;
+  real lprior = student_t_lpdf(Intercept | 3, 0, 2.5) + normal_lpdf(b | 0, 1);
+  if (is_nb) lprior += inv_gamma_lpdf(shape[1] | 0.4, 0.3);
+  if (is_vi) lprior += student_t_lpdf(sd_id[1] | 3, 0, 2.5);
+  if (is_zi) lprior += normal_lpdf(zi_Intercept[1] | 0, 1) + normal_lpdf(b_zi | 0, 1);
+}
+model {
+  target += lprior;
+  z_id ~ std_normal();
+  for (i in 1:N) target += w[i] * roach_lpmf(y[i] | family, eta[i], shape_, eta_zi[i]);
+}
+generated quantities {
+  real b_Intercept = Intercept - Xmean * b;
+  vector[N] log_lik;           // for family 3 with the varying intercept integrated out
+  vector[N] log_lik_cond;      // conditional on the varying intercepts
+  array[N] int y_rep;
+  array[N] int y_loorep;       // family 3: a new varying intercept, for integrated LOO
+  real ratio = 0;              // expected roaches with vs without treatment
+  for (i in 1:N) {
+    log_lik_cond[i] = roach_lpmf(y[i] | family, eta[i], shape_, eta_zi[i]);
+    if (is_vi) {
+      log_lik[i] = log(integrate_1d(integrand, negative_infinity(), positive_infinity(),
+                                    {sd_id[1], eta_fixed[i]}, {0.0}, {y[i]}, reltol));
+      y_loorep[i] = pois_rng(normal_rng(0, sd_id[1]) + eta_fixed[i]);
+    } else {
+      log_lik[i] = log_lik_cond[i];
+    }
+    if (family == 1 || family == 3) y_rep[i] = pois_rng(eta[i]);
+    else if (is_zi && bernoulli_logit_rng(eta_zi[i])) y_rep[i] = 0;
+    else y_rep[i] = nb_rng(eta[i], shape_);
+    if (!is_vi) y_loorep[i] = y_rep[i];
+  }
+  if (k_treat > 0) {
+    real e0 = 0;
+    real e1 = 0;
+    for (i in 1:N) {
+      real d = -b[k_treat] * X[i, k_treat];
+      real p0 = is_zi ? 1 - inv_logit(eta_zi[i] - b_zi[k_treat] * X[i, k_treat]) : 1;
+      real p1 = is_zi ? 1 - inv_logit(eta_zi[i] + b_zi[k_treat] * (1 - X[i, k_treat])) : 1;
+      e0 += p0 * exp(eta[i] + d);
+      e1 += p1 * exp(eta[i] + d + b[k_treat]);
+    }
+    ratio = e1 / e0;
+  }
+}
+";
+
+# ╔═╡ d1f00666-ac45-4127-a747-164c49fc2231
+# Set to true to fit the Stan models and compare them with the Turing results
+# (needs CmdStan.jl and a CmdStan installation). The notebook tests set it with
+# the environment variable BWP_STAN=true.
+compare_stan = get(ENV, "BWP_STAN", "false") == "true"
+
+# ╔═╡ a5dea91c-6405-44f1-b4bf-a2572231d408
+if compare_stan
+	using CmdStan
+end
+
+# ╔═╡ d9402e6e-f010-4b1f-877e-336f751537ad
+if compare_stan
+	# the parameters and scalar generated quantities of the Turing draws (`ratio` only with a treatment)
+	stan_params(post) = filter(c -> std(post[!, c]) > 0, names(post))
+	res_roach = [compare_with_stan(name, stan_roaches, data, fit.post; params = stan_params(fit.post), seed = 1)
+		for (name, data, fit) in [("Poisson", roach_data(1), fit_p), ("Negative binomial", roach_data(2), fit_nb),
+			("Zero-inflated negative binomial", roach_data(4), fit_zinb), ("ZINB without treatment", data_m2, fit_m2)]]
+	stan_comparison = vcat([r.comparison for r in res_roach]...; cols = :union)
+end
+
+
+# ╔═╡ befdbcec-5855-4f11-ba2c-c5c4c4ad8faa
+md" ###### Elapsed times in seconds: `turing_s` is the Turing run of a model on all data (4 chains one after another, the first run of a model including Julia's compilation; refits and generated quantities are not included), `stan_s` the CmdStan run (4 chains in parallel, generated quantities included), `stan_chains_s` Stan's own time of the 4 chains summed (the number to compare with `turing_s`) and `stan_compile_s` the compilation of the Stan program."
+
+# ╔═╡ ba2de6dd-1663-4516-be58-a2b44d873b39
+if compare_stan
+	stan_timing = DataFrame([r.timing for r in res_roach])
+end
+
+# ╔═╡ Cell order:
+# ╠═3c69ea33-e6fe-43b6-9268-4e48d3086cf0
+# ╠═dad3d795-3679-4275-9cac-1eef4aa2b22a
+# ╠═1fbf171c-8b55-46a3-b090-c6ee1ba2d426
+# ╟─6820510a-9501-46ec-a253-f174835c6276
+# ╟─f92bf8ed-20eb-46bd-b39d-69b75ed7a24f
+# ╠═044cd8d7-d44c-4107-a051-fbcc37fd21b3
+# ╟─6e1188a0-f785-464e-87aa-647841bb21ea
+# ╠═1ee0a231-4ad7-4329-b243-070f5b1000d3
+# ╟─74274378-7c63-4c46-989a-47173bcc55a8
+# ╟─81ba26ab-7876-4076-a5a6-07bd17d858e8
+# ╠═a32ab2f6-1d81-4be2-ac68-d5a26b22c850
+# ╠═3b03b680-7845-4bd3-be1d-a89d34b1d37e
+# ╠═7ca8fdf6-3f50-443c-b486-b1691de34e12
+# ╠═5c9b3336-5932-4ce0-8a7f-f18e640022dd
+# ╠═60ae9114-f2c4-48e8-84b7-872e1a3736df
+# ╟─3c384691-e67d-412e-84a1-d3059bd65c50
+# ╠═0571b4ff-1451-4c93-ac36-c2726fcb8cb0
+# ╟─3579c29e-125e-455e-857d-49bdbd0b8325
+# ╠═794ddb8e-caa1-4b5e-93c1-5b5b03f5ef78
+# ╟─8a9e914e-f1af-43cc-9e11-8b0996a5eb9c
+# ╠═ef062e1a-1c17-4f81-968f-d6d156058cb9
+# ╠═35f1b188-e217-4c03-bba6-886c65b77457
+# ╟─4efa4d29-0791-49c5-a868-f66087d76e6d
+# ╠═4222c4a5-8482-48bf-a561-347b4157237e
+# ╟─f9e3fab2-69ea-49a1-9f6d-7351e855a5fb
+# ╠═00039a16-667e-4e50-b46e-801afe6059df
+# ╟─532734bc-78cd-4c68-bf22-dd6b09cada36
+# ╟─d63a995f-ac27-4679-a860-517bb66b8ef5
+# ╠═5e4637e4-7498-4b08-89ec-a7b4bd81feff
+# ╠═d1f00666-ac45-4127-a747-164c49fc2231
+# ╠═a5dea91c-6405-44f1-b4bf-a2572231d408
+# ╠═d9402e6e-f010-4b1f-877e-336f751537ad
+# ╟─befdbcec-5855-4f11-ba2c-c5c4c4ad8faa
+# ╠═ba2de6dd-1663-4516-be58-a2b44d873b39
