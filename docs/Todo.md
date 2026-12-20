@@ -10,7 +10,7 @@ So far only `notebooks/BW/00-Getting started.jl` exists: the linear regression (
 | 01-Bayesian theory and Bayesian practice | [x] 2 models, compared with Stan (largest \|z\| 0.06: sigma of the flat-prior model, whose posterior has infinite variance); least-squares line 49.4 + 1.5x as the book; b 0.03 (sd 0.20), book 0.02 (0.20) |
 | 02-Statistical modeling and workflow | [x] 4 models (5 fits), compared with Stan (largest \|z\| 0.04); simulated data only (the chapter has no code or numbers); scenario 4 sigma 0.69 ≈ √0.5, as described |
 | 03-Computational tools | [x] 4 models, compared with Stan (largest \|z\| 0.05); bioassay a 0.59 (0.77), b 6.35 (2.49), book 0.64 (0.76), 6.50 (2.52) |
-| 04-Introduction to workflow | [ ] not yet translated |
+| 04-Introduction to workflow | [x] 8 models (14 fits compared), compared with Stan (largest \|z\| 4.2, 1.2 and 0.55 on simulated exams, where the IRT posterior has two modes and the chains of both samplers do not always end up in the same one; 0.27 for the deliberately broken model, 0.21 for one more simulated exam, 0.13 for the bivariate model, below 0.1 for the others, with the real data); multilevel means 0.85/1.66/1.08/0.26, book 0.84/1.66/1.09/0.25; IRT medians -0.84/0.83/1.56, sigma_gamma 0.23, book -0.82/0.82/1.56, about 0.3 |
 | 05.01-Initial models and assumptions | [ ] not yet translated |
 | 05.06-Prior distribution | [ ] not yet translated |
 | 05.09-Prior predictive checking | [ ] not yet translated |
