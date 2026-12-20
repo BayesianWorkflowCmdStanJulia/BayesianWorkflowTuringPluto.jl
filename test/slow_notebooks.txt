@@ -1,6 +1,15 @@
-# Notebooks that take more than about 12 minutes with the Stan comparisons.
-# test/runtests.jl skips them unless BWP_SLOW=true or BWP_NOTEBOOKS is set;
-# the Notebooks workflow runs them weekly, and by hand when asked.
-# One notebook path (relative to notebooks/) per line, e.g.
-#   BW/26.04-Varying intercepts by track.jl
-# `#` starts a comment.
+# Notebooks that take more than about 12 minutes with the Stan comparisons (local run times,
+# results/turing of BayesianWorkflow.jl). test/runtests.jl skips them unless BWP_SLOW=true or
+# BWP_NOTEBOOKS is set; the Notebooks workflow runs them weekly, and by hand when asked.
+# One notebook path (relative to notebooks/) per line; `#` starts a comment.
+BW/12.06-Exercises.jl                                                      # 14.3 min
+BW/12.07-Exercises, declining exponentials and treatment error models.jl   # 17.2 min
+BW/22.02-Censoring as missing data and discrete outcomes.jl                # 14.5 min
+BW/26.01-A hidden Markov model for white shark movements.jl                # 16.6 min
+BW/26.03-Covariates in the transition probabilities.jl                     # 34.5 min
+BW/26.04-Varying intercepts by track.jl                                    # 19.8 min
+BW/27.03-Special days and priors for the day-of-year effects.jl            # 21.8 min
+BW/27.04-The final model.jl                                                # 20.7 min
+BW/29.02-Non-centered parameterizations.jl                                 # 12.4 min
+BW/29.03-Centered parameterization and comparison to lme4.jl               # 17.7 min
+BW/31.03-Putting it together.jl                                            # 22.1 min
