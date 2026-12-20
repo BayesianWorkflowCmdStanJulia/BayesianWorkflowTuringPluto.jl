@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`, 110 notebooks) are being translated to Turing.jl one notebook at a time. Every translated notebook ends with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far chapters 1 to 13 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far chapters 1 to 14 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 | CmdStan notebook | Status |
 |:--|:--|
@@ -56,12 +56,12 @@ So far chapters 1 to 13 are translated (the status table below); `00-A first pas
 | 13.05-Fitting simpler models | [x] 1 model in 4 variants, compared with Stan (largest \|z\| 0.70: sigma0 of the centered full model, a funnel that neither sampler samples reliably; a non-centered reference is added; the other variants up to 0.14) |
 | 13.08-Exercises | [x] 5 models, compared with Stan (largest \|z\| 0.11: tau of the centered one-group model, a funnel; the others below 0.07); CD4 slope -2.95 (0.50) per year; Laplace + PSIS k 0.68 |
 | 13.09-Exercises, MRP and variational inference | [x] 2 models (3 comparisons), compared with Stan (largest \|z\| 0.11: a state-level scale of the MRP model; the others below 0.08); MRP RMSE 0.039 against 0.066 for raw means; ADVI variance over conditional variance 0.98-1.03 (CmdStan 1.03-1.22) |
-| 14.01-The process of simulation-based calibration checking | [ ] not yet translated; uses `sbc_run` (CmdStan only, see below) |
-| 14.02-Visual and numerical calibration diagnostics | [ ] not yet translated |
-| 14.03-Incorporating calibration checking into workflow | [ ] not yet translated; uses `sbc_run` (CmdStan only, see below) |
-| 14.05-Exercises | [ ] not yet translated; uses `sbc_run` (CmdStan only, see below) |
-| 14.06-Exercises, SBC for the bioassay model | [ ] not yet translated; uses `sbc_run` (CmdStan only, see below) |
-| 14.07-Exercises, SBC for the exam model | [ ] not yet translated; uses `sbc_run` (CmdStan only, see below) |
+| 14.01-The process of simulation-based calibration checking | [x] 1 model, compared with Stan (largest \|z\| 0.03); 500 SBC fits with `turing_sbc_run` pass (gamma mu 0.005, sigma 0.061, threshold 0.0027) |
+| 14.02-Visual and numerical calibration diagnostics | [x] no models, ported (simulated rank scenarios only) |
+| 14.03-Incorporating calibration checking into workflow | [x] 3 models, compared with Stan (largest \|z\| 0.12: the separated logistic regression with normal(0, 100) priors, long tails; the others below 0.06); wide priors: divergences in 81% and 76% of fits (CmdStan 81% and 77%), both pass; the sigma-as-variance bug fails on sigma; posterior SBC: NUTS passes, mean-field ADVI fails for a and b, as with CmdStan |
+| 14.05-Exercises | [x] 2 models, compared with Stan (largest \|z\| 0.02); recip regression divergent in 11/55/90% of fits for N = 100/10/1 (CmdStan 9/54/89%), sigma fails at N = 1, as with CmdStan; bioassay passes, 11% divergent (CmdStan 13%) |
+| 14.06-Exercises, SBC for the bioassay model | [x] 1 model, compared with Stan (largest \|z\| 0.09); sigma0 = 100: b fails; sigma0 = 5: a fails, as with CmdStan; all 9 designs pass (with CmdStan J = 10, n = 1 fails) |
+| 14.07-Exercises, SBC for the exam model | [x] 1 model (84 parameters), compared with Stan (largest \|z\| 0.10); all 14 SBC checks pass (CmdStan: mu_beta failed with the tighter hyperpriors); divergences 44% and 28% (CmdStan 49% and 36%); hand-written gradient; about 13 minutes |
 | 15.01-Writing code for single or multiple uses | [ ] not yet translated |
 | 15.02-Version control | [ ] not yet translated |
 | 15.03-Testing as you go | [ ] not yet translated |
