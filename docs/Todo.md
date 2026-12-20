@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`, 110 notebooks) are being translated to Turing.jl one notebook at a time. Every translated notebook ends with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far chapters 1 to 24 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far chapters 1 to 25 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 | CmdStan notebook | Status |
 |:--|:--|
@@ -95,8 +95,8 @@ So far chapters 1 to 24 are translated (the status table below); `00-A first pas
 | 24.01-Poisson and negative binomial models | [x] 5 models, compared with Stan (largest \|z\| 0.08) |
 | 24.02-Poisson model with varying intercepts | [x] 2 models, compared with Stan (largest \|z\| 0.08); varying intercepts with 4 x 4000 draws thinned by 4, as with CmdStan; conditional LOO -630.2 (book -625.3); K-fold NB -4.7 (7.8) and -1.5 (7.2) (book -0.7 and -0.6, CmdStan -4.8 and -1.7); integrated LOO -878.4, NB -3.5 (7.7) (book -878.4, -3.7 (7.6)) |
 | 24.03-Zero-inflated negative binomial model | [x] 4 models, compared with Stan (largest \|z\| 0.06) |
-| 25.01-Logistic regression and a model from first principles | [ ] not yet translated |
-| 25.02-Model expansion for the new data | [ ] not yet translated |
+| 25.01-Logistic regression and a model from first principles | [x] 2 models, compared with Stan (largest \|z\| 0.06); a 2.23, b -0.26, sigma 1.53 degrees (sd 0.02), as the book |
+| 25.02-Model expansion for the new data | [x] 9 models, compared with Stan (largest \|z\| 0.10, golf_prop_2) |
 | 26.01-A hidden Markov model for white shark movements | [ ] not yet translated |
 | 26.02-State decoding and model checking | [ ] not yet translated |
 | 26.03-Covariates in the transition probabilities | [ ] not yet translated |
