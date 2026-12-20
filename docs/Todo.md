@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`, 110 notebooks) are being translated to Turing.jl one notebook at a time. Every translated notebook ends with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far chapters 1 to 16 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far chapters 1 to 17 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 | CmdStan notebook | Status |
 |:--|:--|
@@ -71,10 +71,10 @@ So far chapters 1 to 16 are translated (the status table below); `00-A first pas
 | 16.01-Model for two movies | [x] 2 models, compared with Stan (largest \|z\| 0.07) |
 | 16.02-Extending the model to J movies | [x] 1 model, compared with Stan (largest \|z\| 0.04) |
 | 16.03-Item-response model for raters and movies | [x] 2 models, compared with Stan (largest \|z\| 0.06); balanced mu 2.91, sigma_a 0.57, sigma_b 0.48, sigma_y 2.02 (book 3.19, 0.54, 0.52, 2.03); unbalanced sigma_a 0.71, sigma_b 0.34 (book 0.55, 0.61); Stan agrees on the same simulated data |
-| 17.01-Priors for linear models | [ ] not yet translated |
-| 17.02-Priors for linear multilevel models | [ ] not yet translated |
-| 17.03-Priors for generalized linear multilevel models | [ ] not yet translated |
-| 17.04-Model checking | [ ] not yet translated |
+| 17.01-Priors for linear models | [x] 4 models, compared with Stan (largest \|z\| 0.05); b0 268.2, slope 11.34, sigma 51.1; book 268.17, 11.34, 51.21; narrow-prior slopes 2.31 and 8.09 against the book's 3.8 and 9.2 (the book used the unfiltered data; Stan agrees with Turing) |
+| 17.02-Priors for linear multilevel models | [x] 2 models, compared with Stan (largest \|z\| 0.08); fit4 sd 32.0 / 7.1, cor 0.22, slope 11.23, sigma 25.9; book 31.72 / 7.25, 0.21, 11.26, 25.93 |
+| 17.03-Priors for generalized linear multilevel models | [x] 4 models, compared with Stan (largest \|z\| 0.06); fit5 as the book; fit_ln2 differs from the book (unfiltered data), as with Stan |
+| 17.04-Model checking | [x] 6 models (plus 9 LOO refits), compared with Stan (largest \|z\| 0.11: one varying intercept of the t model fit3t; the others up to 0.08); elpd_diff fit4 vs fit5 -12.3 (5.2), fit4 vs fit4t -40.1 (13.9), fit4t vs fit4lt -4.6 (2.2); book -10.6 (4.1), -38.7 (12.5), -3.7 (2.2) |
 | 18.01-Initial models | [ ] not yet translated |
 | 18.02-Model extension and sensitivity analysis | [ ] not yet translated |
 | 18.03-Model refinement and treatment effect | [ ] not yet translated |
