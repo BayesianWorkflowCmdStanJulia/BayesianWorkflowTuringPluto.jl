@@ -21,22 +21,26 @@ concurrency:
 
 jobs:
   notebooks:
-    # The notebooks are split over parallel jobs, each on its own runner. The slow notebooks
-    # run weekly, and in a manual run when its slow input is checked.
+    # The notebooks are split over 6 parallel jobs, each on its own runner, in groups of
+    # consecutive notebooks balanced on their run times (results/turing of BayesianWorkflow.jl):
+    # about 35 minutes each on the development Mac with the slow notebooks, 6 to 35 without.
+    # Every notebook must be in exactly one group. The slow notebooks run weekly, and in a
+    # manual run when its slow input is checked; such runs get a longer time limit.
     name: Chapters ${{ matrix.group.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: ${{ (github.event_name == 'schedule' || inputs.slow) && 180 || 120 }}
     strategy:
       fail-fast: false
       matrix:
         version:
           - '1'
         group:
-          - { name: '00-11', notebooks: 'BW/00,BW/01,BW/02,BW/03,BW/04,BW/05,BW/06,BW/07,BW/08,BW/09,BW/10,BW/11' }
-          - { name: '12-19', notebooks: 'BW/12,BW/13,BW/14,BW/15,BW/16,BW/17,BW/18,BW/19' }
-          - { name: '20-25, 28, 30', notebooks: 'BW/20,BW/21,BW/22,BW/23,BW/24,BW/25,BW/28,BW/30' }
-          - { name: '26', notebooks: 'BW/26' }
-          - { name: '27, 29, 31', notebooks: 'BW/27,BW/29,BW/31' }
+          - { name: '00-12.04', notebooks: 'BW/00,BW/01,BW/02,BW/03,BW/04,BW/05,BW/06,BW/07,BW/08,BW/09,BW/10,BW/11,BW/12.02,BW/12.03,BW/12.04' }
+          - { name: '12.06-17', notebooks: 'BW/12.06,BW/12.07,BW/13,BW/14,BW/15,BW/16,BW/17' }
+          - { name: '18-23', notebooks: 'BW/18,BW/19,BW/20,BW/21,BW/22,BW/23' }
+          - { name: '24-26.03', notebooks: 'BW/24,BW/25,BW/26.01,BW/26.02,BW/26.03' }
+          - { name: '26.04-27', notebooks: 'BW/26.04,BW/27' }
+          - { name: '28-31', notebooks: 'BW/28,BW/29,BW/30,BW/31' }
     env:
       CMDSTAN: ${{ github.workspace }}/.cmdstan/cmdstan-2.40.0
       # Without the stan input the Stan comparisons are skipped, so no CmdStan is needed.
