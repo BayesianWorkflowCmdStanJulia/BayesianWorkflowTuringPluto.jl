@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`, 110 notebooks) are being translated to Turing.jl one notebook at a time. Every translated notebook ends with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far chapters 1 to 15 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far chapters 1 to 16 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 | CmdStan notebook | Status |
 |:--|:--|
@@ -68,9 +68,9 @@ So far chapters 1 to 15 are translated (the status table below); `00-A first pas
 | 15.04-Making it essentially reproducible | [x] 1 model, compared with Stan (largest \|z\| 0.03); the same seed gives identical draws; records Julia and Turing package versions |
 | 15.05-Making it readable and maintainable | [x] 4 models, compared with Stan (largest \|z\| 0.05); shared Julia functions replace the Stan functions block |
 | 15.06-Exercises | [x] 5 models, compared with Stan (largest \|z\| 0.04); pedantic-mode warnings only in the comparison section |
-| 16.01-Model for two movies | [ ] not yet translated |
-| 16.02-Extending the model to J movies | [ ] not yet translated |
-| 16.03-Item-response model for raters and movies | [ ] not yet translated |
+| 16.01-Model for two movies | [x] 2 models, compared with Stan (largest \|z\| 0.07) |
+| 16.02-Extending the model to J movies | [x] 1 model, compared with Stan (largest \|z\| 0.04) |
+| 16.03-Item-response model for raters and movies | [x] 2 models, compared with Stan (largest \|z\| 0.06); balanced mu 2.91, sigma_a 0.57, sigma_b 0.48, sigma_y 2.02 (book 3.19, 0.54, 0.52, 2.03); unbalanced sigma_a 0.71, sigma_b 0.34 (book 0.55, 0.61); Stan agrees on the same simulated data |
 | 17.01-Priors for linear models | [ ] not yet translated |
 | 17.02-Priors for linear multilevel models | [ ] not yet translated |
 | 17.03-Priors for generalized linear multilevel models | [ ] not yet translated |
