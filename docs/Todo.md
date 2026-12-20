@@ -1,8 +1,8 @@
 # Todo: translation status
 
-The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`, 110 notebooks) are being translated to Turing.jl one notebook at a time. Every translated notebook ends with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
+The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`, 110 notebooks) are translated to Turing.jl. Every translated notebook ends with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far chapters 1 to 31 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+All 31 chapters are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 | CmdStan notebook | Status |
 |:--|:--|
@@ -117,9 +117,7 @@ So far chapters 1 to 31 are translated (the status table below); `00-A first pas
 | 31.02-Developing the logistic regression submodel | [x] 3 models, compared with Stan (largest \|z\| 0.03) |
 | 31.03-Putting it together | [x] 1 model, compared with Stan (largest \|z\| 0.05); 39 of 200 fits divergent, all with Fano factor < 1.8; with rejection 1 of 500 divergent; 95% coverage of beta[1] 0.926 (0.90-0.95; book 93-97%); beta[2] excludes 0 in 48% (book about 50%); beta[1] gamma 0.0007 (threshold 0.0025; CmdStan 0.0026 on the same datasets, same mean rank) |
 
-Notebooks without Stan models (for example the discussion chapters 1 to 4) will be ported with their code unchanged.
-
 ## Support package
 
-* `sbc_run` of BayesianWorkflowCmdStanPlutoSupport fits a Stan model to many simulated data sets with CmdStan and is not in BayesianWorkflowTuringPlutoSupport. The SBC notebooks (14.x, 31.x) need a Turing version of it (simulate, `turing_sample`, `sbc_rank` of thinned draws, `rhat`); the rank, γ and ECDF band functions (`sbc_rank`, `sbc_gamma`, `sbc_gamma_threshold`, `sbc_ecdf_band`, `sbc_plot`) are already there.
+* `turing_sbc_run` takes the place of `sbc_run` (Stan models only) in the SBC notebooks (14.x, 31.x); see [Translation.md](Translation.md).
 * The convergence diagnostics (`rhat`, `ess_bulk`, …) follow the R `posterior` package. MCMCChains.jl and MCMCDiagnosticTools.jl export a `rhat` too: a notebook that runs `using MCMCChains` itself must qualify it (`BayesianWorkflowTuringPlutoSupport.rhat`).

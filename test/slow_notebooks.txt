@@ -3,4 +3,4 @@
 # the Notebooks workflow runs them weekly, and by hand when asked.
 # One notebook path (relative to notebooks/) per line, e.g.
 #   BW/26.04-Varying intercepts by track.jl
-# `#` starts a comment. None yet: of chapters 1 to 5 the slowest (04) takes about 8 minutes.
+# `#` starts a comment.

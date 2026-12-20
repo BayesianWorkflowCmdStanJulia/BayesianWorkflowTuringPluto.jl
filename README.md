@@ -2,7 +2,7 @@
 
 [![Notebooks](https://github.com/BayesianWorkflowCmdStanJulia/BayesianWorkflowTuringPluto.jl/actions/workflows/Notebooks.yml/badge.svg)](https://github.com/BayesianWorkflowCmdStanJulia/BayesianWorkflowTuringPluto.jl/actions/workflows/Notebooks.yml)
 
-> **Status:** in progress. Chapters 1 to 5 are translated, the other chapters are not there yet. [docs/Todo.md](docs/Todo.md) lists the translation status of each notebook.
+> **Status:** all 31 chapters are translated and compared with Stan. [docs/Todo.md](docs/Todo.md) lists the result for each notebook.
 
 ## Purpose
 
@@ -52,9 +52,7 @@ The notebooks start with `Pkg.activate(expanduser("~/.julia/dev/BayesianWorkflow
 ## Notebooks
 
 * `notebooks/BW/00-Getting started.jl`: the linear regression of `00-A first pass through the workflow` (simulated data, prior and posterior predictive checks, PSIS-LOO), translated to Turing.jl and compared with Stan. It shows the pattern of the chapter notebooks.
-* Chapters 1 to 5 (nine notebooks), with the same file names as the BayesianWorkflowCmdStanPluto notebooks.
-
-The other chapters will follow; see [docs/Todo.md](docs/Todo.md).
+* Chapters 1 to 31 (109 notebooks), with the same file names as the BayesianWorkflowCmdStanPluto notebooks.
 
 ## Testing
 

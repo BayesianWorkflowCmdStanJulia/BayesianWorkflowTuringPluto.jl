@@ -63,7 +63,22 @@ Models with hundreds of parameters sample much faster with reverse mode
 automatic differentiation:
 `sampler = NUTS(1000, 0.8; adtype = AutoReverseDiff(; compile = true))`. A
 compiled tape is only valid when the model has no `if`s whose branch depends on
-the parameter values.
+the parameter values. Up to about 50 parameters the default, ForwardDiff, is the
+better choice.
+
+Other settings used in the notebooks:
+
+| Stan | Turing |
+|------|--------|
+| initial values uniform on (-2, 2) (Stan's default) | `init = InitFromUniform(-2.0, 2.0)` (Turing's default is a draw from the prior) |
+| `save_warmup = true` | `discard_adapt = false`; `ndraws` then includes the warmup iterations |
+| `metric = dense_e` | `sampler = NUTS(1000, 0.8; metricT = Turing.Inference.AHMC.DenseEuclideanMetric)` |
+
+For a few models the gradient of an expensive log likelihood is written by hand
+and given to ReverseDiff as a rule (`ReverseDiff.@grad`): the Gaussian process
+of 11.09, the exam model of 14.07, the varying intercepts of 26.04, the birthday
+models of chapter 27 and the multilevel models of 29.02 and 29.03. Each was
+checked against automatic differentiation.
 
 ## Statements
 
@@ -93,6 +108,13 @@ check off: `Binomial(n, p; check_args = false)`, `Bernoulli(p; check_args = fals
 Stan's normal is parameterised by sd, like Distributions.jl's. Stan's
 `exponential(rate)` is `Exponential(1 / rate)`, and `cauchy`/`student_t` map to
 `Cauchy` and `LocationScale(m, s, TDist(nu))`.
+
+Mixtures: Stan's `target += log_mix(theta, lp1, lp2)` is
+`y[n] ~ MixtureModel([LogPoisson(mu1), LogPoisson(mu2)], Categorical([theta, 1 - theta]; check_args = false))`,
+which keeps one column per observation for `pointwise_loglik`. CairoMakie also
+exports a `Categorical`, so import the one of Distributions:
+`using BayesianWorkflowTuringPlutoSupport.Turing.Distributions: Categorical`.
+In the same way `using Optim` makes `Flat` ambiguous; write `import Optim`.
 
 ## Constraints
 
@@ -185,6 +207,10 @@ matrix: `draws_matrix(chn, "b.1")` for a Turing result (CmdStan.jl:
 `draws_matrix(fit, "b.1")`). `turing_summary(chn)` gives the bulk ESS and R̂ of
 every parameter at once.
 
-CmdStan.jl's `sbc_run` has no Turing counterpart yet (see docs/Todo.md); the
-rank and uniformity functions (`sbc_rank`, `sbc_gamma`, `sbc_ecdf_band`,
-`sbc_plot`) work on ranks from any sampler.
+Simulation-based calibration: CmdStan.jl's `sbc_run` becomes `turing_sbc_run`,
+with the same arguments, except that the `StanModel` is replaced by a function
+that builds the Turing model for a simulated dataset,
+`data -> bio_sbc(data.y, …)`. It returns the same table, with the same generators
+and seeds, so the simulated datasets are those of the CmdStan notebooks. The rank
+and uniformity functions (`sbc_rank`, `sbc_gamma`, `sbc_ecdf_band`, `sbc_plot`)
+work on ranks from any sampler.

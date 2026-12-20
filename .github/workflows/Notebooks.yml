@@ -21,7 +21,9 @@ concurrency:
 
 jobs:
   notebooks:
-    name: Julia ${{ matrix.version }}
+    # The notebooks are split over parallel jobs, each on its own runner. The slow notebooks
+    # run weekly, and in a manual run when its slow input is checked.
+    name: Chapters ${{ matrix.group.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
     strategy:
@@ -29,10 +31,17 @@ jobs:
       matrix:
         version:
           - '1'
+        group:
+          - { name: '00-11', notebooks: 'BW/00,BW/01,BW/02,BW/03,BW/04,BW/05,BW/06,BW/07,BW/08,BW/09,BW/10,BW/11' }
+          - { name: '12-19', notebooks: 'BW/12,BW/13,BW/14,BW/15,BW/16,BW/17,BW/18,BW/19' }
+          - { name: '20-25, 28, 30', notebooks: 'BW/20,BW/21,BW/22,BW/23,BW/24,BW/25,BW/28,BW/30' }
+          - { name: '26', notebooks: 'BW/26' }
+          - { name: '27, 29, 31', notebooks: 'BW/27,BW/29,BW/31' }
     env:
       CMDSTAN: ${{ github.workspace }}/.cmdstan/cmdstan-2.40.0
       # Without the stan input the Stan comparisons are skipped, so no CmdStan is needed.
       BWP_STAN: ${{ inputs.stan && 'true' || 'false' }}
+      BWP_NOTEBOOKS: ${{ matrix.group.notebooks }}
       BWP_SLOW: ${{ (github.event_name == 'schedule' || inputs.slow) && 'true' || 'false' }}
       # test/runtests.jl writes one log per notebook under mktempdir()
       # (not a hidden folder: upload-artifact skips those)
@@ -99,6 +108,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: notebook-logs
+          name: notebook-logs-${{ matrix.group.name }}
           path: ${{ env.TMPDIR }}/**/*.log
           retention-days: 14
