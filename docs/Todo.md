@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`, 110 notebooks) are being translated to Turing.jl one notebook at a time. Every translated notebook ends with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far chapters 1 to 25 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far chapters 1 to 26 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 | CmdStan notebook | Status |
 |:--|:--|
@@ -97,10 +97,10 @@ So far chapters 1 to 25 are translated (the status table below); `00-A first pas
 | 24.03-Zero-inflated negative binomial model | [x] 4 models, compared with Stan (largest \|z\| 0.06) |
 | 25.01-Logistic regression and a model from first principles | [x] 2 models, compared with Stan (largest \|z\| 0.06); a 2.23, b -0.26, sigma 1.53 degrees (sd 0.02), as the book |
 | 25.02-Model expansion for the new data | [x] 9 models, compared with Stan (largest \|z\| 0.10, golf_prop_2) |
-| 26.01-A hidden Markov model for white shark movements | [ ] not yet translated |
-| 26.02-State decoding and model checking | [ ] not yet translated |
-| 26.03-Covariates in the transition probabilities | [ ] not yet translated |
-| 26.04-Varying intercepts by track | [ ] not yet translated |
+| 26.01-A hidden Markov model for white shark movements | [x] 3 models, compared with Stan (largest \|z\| 0.09, chains in the main mode); all 10 ordered chains in the main mode (some of Stan's are stuck at mu1 ≈ mu2, as in the book); 6 of 10 non-exchangeable chains with mu1 > mu2 |
+| 26.02-State decoding and model checking | [x] 1 model, compared with Stan (largest \|z\| 0.09); generated quantities computed in Julia, state-1 probability means within 0.012 of Stan's; chum decoded as state 1 in 99% of draws (CmdStan 99%) |
+| 26.03-Covariates in the transition probabilities | [x] 2 models, compared with Stan (largest \|z\| 0.04); chum coefficients -0.62 and 2.34 (Stan -0.62 and 2.34; the book reports none) |
+| 26.04-Varying intercepts by track | [x] 2 models, compared with Stan (largest \|z\| 0.07); 175 parameters, ReverseDiff with a trackwise gradient rule for the likelihood |
 | 27.01-The data and additive decompositions | [ ] not yet translated |
 | 27.02-Gaussian process models and the inference workflow | [ ] not yet translated |
 | 27.03-Special days and priors for the day-of-year effects | [ ] not yet translated |
