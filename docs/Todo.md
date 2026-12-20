@@ -2,7 +2,7 @@
 
 The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`, 110 notebooks) are being translated to Turing.jl one notebook at a time. Every translated notebook ends with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far chapters 1 to 8 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
+So far chapters 1 to 7 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 | CmdStan notebook | Status |
 |:--|:--|
@@ -21,10 +21,10 @@ So far chapters 1 to 8 are translated (the status table below); `00-A first pass
 | 06.03-Measurement error experiment | [x] no Stan models (least squares), ported; the slope is attenuated from 0.3 to about 0.1, as in Figure 6.3 |
 | 06.04-Simulating a process and inference | [x] 4 fits of one model (4 scenarios), compared with Stan (largest \|z\| 0.05); regression estimates 10.9 ± 0.6, 11.3 ± 0.8, 10.9 ± 0.8, 9.7 ± 1.0, book 9.7 ± 0.6, 9.7 ± 0.8, 10.5 ± 0.8, 7.3 ± 0.9 (the simulated data differ) |
 | 06.05-Exercises | [x] 4 models, compared with Stan (largest \|z\| 0.09); `mixed_obs` and the log-scale Latin square compared with 5000 draws per chain |
-| 07.01-Poststratification | [ ] not yet translated |
-| 07.02-Causal inference as generalization | [ ] not yet translated |
-| 07.03-From inference to decision | [ ] not yet translated |
-| 07.05-Exercises | [ ] not yet translated |
+| 07.01-Poststratification | [x] 1 model, compared with Stan (largest \|z\| 0.12 for one age effect, Monte Carlo error) |
+| 07.02-Causal inference as generalization | [x] 5 models (8 fits), compared with Stan (largest \|z\| 0.06); SATE/PATE -1.09/-0.71, -1.17/-0.76, -0.43/-0.30 |
+| 07.03-From inference to decision | [x] compared with Stan (largest \|z\| 0.01); probabilities 0.065, 0.804, 0.131, book 0.07, 0.80, 0.13 |
+| 07.05-Exercises | [x] 2 models with 88 and 151 quantities, compared with Stan (largest \|z\| 0.08); sampled with reverse-mode automatic differentiation; average predictive comparison of the incentive 0.058 |
 | 08.01-Displaying high-dimensional inference | [x] no models, ported (forecast simulations only) |
 | 08.02-Posterior predictive checking | [x] 4 models (5 fits), compared with Stan (largest \|z\| 0.05); Figure 8.5 on simulated data |
 | 08.03-Cross validation checking | [x] 1 model (2 fits), compared with Stan (largest \|z\| 0.09; `mu` of the binomial model has a bulk ESS of about 200 in both samplers); simulated data |
