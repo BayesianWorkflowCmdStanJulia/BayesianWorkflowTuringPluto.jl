@@ -87,7 +87,8 @@ is faster, but has one column for all observations together.
 
 When a probability parameter is passed to a distribution directly, as in
 `k ~ Binomial(n, p)`, NUTS can round `p` to exactly 0 or 1 during warmup. Use
-the logit forms above where the model has a linear predictor.
+the logit forms above where the model has a linear predictor, or switch the
+check off: `Binomial(n, p; check_args = false)`, `Bernoulli(p; check_args = false)`.
 
 Stan's normal is parameterised by sd, like Distributions.jl's. Stan's
 `exponential(rate)` is `Exponential(1 / rate)`, and `cauchy`/`student_t` map to
@@ -110,7 +111,25 @@ constraint.
 | `ordered[K] c; c ~ normal(0, s);` | `c ~ ordered(filldist(Normal(0, s), K))` |
 
 `truncated(Normal(0, 1); lower = 0)` differs from Stan's half-normal only by a
-constant (`log 2`), which does not change the posterior.
+constant (`log 2`), which does not change the posterior. That holds only when
+the parameters of the truncated distribution are fixed numbers. With
+parameters of the model in it, `truncated` divides by a probability that
+depends on them, and Stan's unnormalized statement is a flat prior with an
+`@addlogprob!`:
+
+| Stan | Turing |
+|------|--------|
+| `real x;` without a prior | `x ~ Flat()` |
+| `real<lower=a> x;` without a prior | `x ~ FlatPos(a)` |
+| `vector<lower=U>[N] y_cens; y_cens ~ normal(mu, sigma);` | `y_cens ~ filldist(FlatPos(U), N)` and `@addlogprob! loglikelihood(Normal(mu, sigma), y_cens)` |
+| `positive_ordered[2] s;` without a prior | `s1 ~ FlatPos(0); d ~ FlatPos(0); s = [s1, s1 + d]` |
+| a second `~` statement for the same parameter | `@addlogprob! logpdf(...)` |
+| `vector<offset=mu, multiplier=sigma>[K] a; a ~ normal(mu, sigma);` | `a_raw ~ filldist(Normal(0, 1), K)` and `a = mu .+ sigma .* a_raw`; `add_affine!` adds `a` to the draws |
+| `lkj_corr(eta)` on `corr_matrix[K] Omega` | `L ~ LKJCholesky(K, eta)`, `Omega = L.L * L.L'` |
+
+With flat priors and an improper posterior, CmdStan may stop with an error.
+Turing does not: the chains run away to huge values and every transition is
+divergent, so check `sampler_summary` and R-hat (see chapters 4 and 5.6).
 
 ## Names
 
@@ -124,15 +143,15 @@ is the same as in the CmdStan notebooks.
 
 Stan's `vector[k] a;` with `mu[i] = a[clade_id[i]]` becomes
 `a ~ filldist(Normal(0, 0.5), k)` and `a[clade_id[i]]` in the model. The draws
-are named `a.1`, `a.2`, …, as in Stan's `posterior_df`. See the 05.3 notebook.
+are named `a.1`, `a.2`, …, as in Stan's `posterior_df`.
 
 ## Families of models
 
-When several Stan models of a notebook differ only in their predictors, one
-model can serve them all; see `Regression` in the support package, used from
-the 05.1 notebook on. Its predictors are a NamedTuple keyed by the name of
-their slope; `turing_sample(m)` and `turing_quap(m)` name the slopes after
-those keys.
+Every model is written out in the notebook as an `@model`, directly below the
+Stan model it translates, with the same names for the data and the parameters.
+When several Stan models of a notebook differ only in their data or the numbers
+in their priors, one `@model` can serve them all, with those as arguments; see
+`logit_prior` in the notebook of chapter 4.
 
 ## Quadratic approximation
 

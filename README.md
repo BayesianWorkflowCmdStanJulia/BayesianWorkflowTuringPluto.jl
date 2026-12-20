@@ -2,11 +2,11 @@
 
 [![Notebooks](https://github.com/BayesianWorkflowCmdStanJulia/BayesianWorkflowTuringPluto.jl/actions/workflows/Notebooks.yml/badge.svg)](https://github.com/BayesianWorkflowCmdStanJulia/BayesianWorkflowTuringPluto.jl/actions/workflows/Notebooks.yml)
 
-> **Status:** new. The notebooks of the book are not there yet: so far the project has one getting-started notebook. [docs/Todo.md](docs/Todo.md) lists the translation status of each notebook.
+> **Status:** in progress. Chapters 1 to 5 are translated, the other chapters are not there yet. [docs/Todo.md](docs/Todo.md) lists the translation status of each notebook.
 
 ## Purpose
 
-This project will work through the examples of *Bayesian Workflow* by Andrew Gelman, Aki Vehtari and coauthors ([book repository](https://github.com/avehtari/Bayesian-Workflow)) in Pluto notebooks, with the models written as [Turing.jl](https://github.com/TuringLang/Turing.jl) `@model` functions.
+This project works through the examples of *Bayesian Workflow* by Andrew Gelman, Aki Vehtari and coauthors ([book repository](https://github.com/avehtari/Bayesian-Workflow)) in Pluto notebooks, with the models written as [Turing.jl](https://github.com/TuringLang/Turing.jl) `@model` functions.
 
 The models are translations of the Stan models in [BayesianWorkflowCmdStanPluto](https://github.com/BayesianWorkflowCmdStanJulia/BayesianWorkflowCmdStanPluto.jl), the reference project. Each translated notebook shows the Stan model, its Turing version and, at the end, both posteriors side by side, with the Stan model run through [CmdStan.jl](https://github.com/StanJulia/CmdStan.jl) v7. How Stan constructs map to Turing is described in [docs/Translation.md](docs/Translation.md).
 
@@ -51,9 +51,10 @@ The notebooks start with `Pkg.activate(expanduser("~/.julia/dev/BayesianWorkflow
 
 ## Notebooks
 
-* `notebooks/BW/00-Getting started.jl`: the linear regression of `00-A first pass through the workflow` (simulated data, prior and posterior predictive checks, PSIS-LOO), translated to Turing.jl and compared with Stan. It shows the pattern the other notebooks will follow.
+* `notebooks/BW/00-Getting started.jl`: the linear regression of `00-A first pass through the workflow` (simulated data, prior and posterior predictive checks, PSIS-LOO), translated to Turing.jl and compared with Stan. It shows the pattern of the chapter notebooks.
+* Chapters 1 to 5 (nine notebooks), with the same file names as the BayesianWorkflowCmdStanPluto notebooks.
 
-The other notebooks will follow the 110 BayesianWorkflowCmdStanPluto notebooks; see [docs/Todo.md](docs/Todo.md).
+The other chapters will follow; see [docs/Todo.md](docs/Todo.md).
 
 ## Testing
 

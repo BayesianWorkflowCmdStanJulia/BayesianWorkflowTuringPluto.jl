@@ -20,7 +20,7 @@ end
 # ╔═╡ 8dd3fdc1-2d07-46a0-bd52-351d9b5b322e
 md"## Getting started: a Bayesian Workflow model with Turing.jl
 
-###### This project will translate the Stan models of the BayesianWorkflowCmdStanPluto notebooks to Turing.jl, notebook by notebook. The other notebooks are not there yet; this notebook shows the pattern they will follow, with the linear regression of `00-A first pass through the workflow`."
+###### This project translates the Stan models of the BayesianWorkflowCmdStanPluto notebooks to Turing.jl, notebook by notebook (so far chapters 1 to 5). This notebook shows the pattern they follow, with the linear regression of `00-A first pass through the workflow`."
 
 # ╔═╡ 37a857ee-9dd1-4982-a8e6-37a1ee6bf727
 notebook_layout()
@@ -164,7 +164,7 @@ end
 # ╔═╡ 230aa55a-7e41-48c5-8422-b08339a15687
 md" ### Comparison with Stan.
 
-###### The other notebooks will end like this: the Stan model of the CmdStan notebook, run with CmdStan.jl, and both posteriors side by side. Set `BWP_STAN=true` (and have a CmdStan installation) to run it."
+###### Every notebook with models ends like this: the Stan model of the CmdStan notebook, run with CmdStan.jl, and both posteriors side by side. Set `BWP_STAN=true` (and have a CmdStan installation) to run it."
 
 # ╔═╡ 702d9148-fbf8-4659-b1e6-6dea32c35a94
 stan_linreg = "

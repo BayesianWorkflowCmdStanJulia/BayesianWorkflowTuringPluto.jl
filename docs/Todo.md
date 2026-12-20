@@ -1,8 +1,8 @@
 # Todo: translation status
 
-The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`, 110 notebooks) will be translated to Turing.jl one notebook at a time. Every translated notebook will end with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
+The models of the BayesianWorkflowCmdStanPluto notebooks (`notebooks/BW`, 110 notebooks) are being translated to Turing.jl one notebook at a time. Every translated notebook ends with the Stan version of its models and a `compare_with_stan` table; a translation counts as done when the posterior means agree with Stan's within about 0.1 posterior sd (|z| < 0.1).
 
-So far only `notebooks/BW/00-Getting started.jl` exists: the linear regression (`stan_linreg`) of `00-A first pass through the workflow`, largest |z| 0.02.
+So far chapters 1 to 5 are translated (the status table below); `00-A first pass through the workflow` is translated as `00-Getting started`.
 
 | CmdStan notebook | Status |
 |:--|:--|
@@ -11,11 +11,11 @@ So far only `notebooks/BW/00-Getting started.jl` exists: the linear regression (
 | 02-Statistical modeling and workflow | [x] 4 models (5 fits), compared with Stan (largest \|z\| 0.04); simulated data only (the chapter has no code or numbers); scenario 4 sigma 0.69 ≈ √0.5, as described |
 | 03-Computational tools | [x] 4 models, compared with Stan (largest \|z\| 0.05); bioassay a 0.59 (0.77), b 6.35 (2.49), book 0.64 (0.76), 6.50 (2.52) |
 | 04-Introduction to workflow | [x] 8 models (14 fits compared), compared with Stan (largest \|z\| 4.2, 1.2 and 0.55 on simulated exams, where the IRT posterior has two modes and the chains of both samplers do not always end up in the same one; 0.27 for the deliberately broken model, 0.21 for one more simulated exam, 0.13 for the bivariate model, below 0.1 for the others, with the real data); multilevel means 0.85/1.66/1.08/0.26, book 0.84/1.66/1.09/0.25; IRT medians -0.84/0.83/1.56, sigma_gamma 0.23, book -0.82/0.82/1.56, about 0.3 |
-| 05.01-Initial models and assumptions | [ ] not yet translated |
-| 05.06-Prior distribution | [ ] not yet translated |
-| 05.09-Prior predictive checking | [ ] not yet translated |
-| 05.10-Tail behavior | [ ] not yet translated |
-| 05.11-Exercises | [ ] not yet translated |
+| 05.01-Initial models and assumptions | [x] 6 models (7 fits), compared with Stan (largest \|z\| 0.05); 8 schools mu 95% (-2.1, 18.0), book about (0, 16), from the uniform prior on tau, as with CmdStan |
+| 05.06-Prior distribution | [x] 4 models (7 fits), compared with Stan (largest \|z\| 0.04); y = 3: theta 0.030 (sd 0.017), 90% (0.008, 0.062), book 0.03 (0.017), (0.008, 0.061); y = 0: phi 90% (-193, -14), book (-193, -72) |
+| 05.09-Prior predictive checking | [x] no models, ported (prior simulation only) |
+| 05.10-Tail behavior | [x] 3 models (6 fits), compared with Stan (largest \|z\| 0.03); Cauchy prior theta 1.28 and 9.78, book 1.3 and 9.8; bias model (ybar = 10) theta 0.20, bias 9.58, book 0.2 and 9.6 |
+| 05.11-Exercises | [x] 4 models (7 fits), compared with Stan (largest \|z\| 0.09); beta blockers odds ratio 0.559, 95% (0.33, 0.90); rounding model sigma 0.060, against 0.070 treated as exact (true 0.04) |
 | 06.01-Simulation to express inference | [ ] not yet translated |
 | 06.02-Point estimates and uncertainties | [ ] not yet translated |
 | 06.03-Measurement error experiment | [ ] not yet translated |
