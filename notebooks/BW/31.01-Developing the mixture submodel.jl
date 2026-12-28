@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v1.1.0
+# v1.1.2
 
 using Markdown
 using InteractiveUtils
@@ -18,6 +18,33 @@ begin
 	# Support functions, Bayesian Workflow data and Turing.jl
 	using BayesianWorkflowTuringPlutoSupport
 end
+
+# ╔═╡ fa644699-a90b-50a1-915a-2b1d117435bd
+begin
+	using BayesianWorkflowTuringPlutoSupport.Turing.Distributions: Categorical
+	@model function mixture_log_mix(y)
+		mu1 ~ Normal(3, 1)
+		mu2 ~ Normal(3, 1)
+		theta ~ Uniform(0, 1)
+		for n in eachindex(y)
+			y[n] ~ MixtureModel([LogPoisson(mu1), LogPoisson(mu2)], Categorical([theta, 1 - theta]; check_args = false))
+		end
+	end
+end;
+
+
+# ╔═╡ d5962849-1816-563c-beff-10423626a27a
+begin
+	using BayesianWorkflowTuringPlutoSupport.LinearAlgebra: I
+	@model function mixture_ordered(y)
+		mu ~ ordered(MvNormal(fill(3.0, 2), I))
+		theta ~ Uniform(0, 1)
+		for n in eachindex(y)
+			y[n] ~ MixtureModel([LogPoisson(mu[1]), LogPoisson(mu[2])], Categorical([theta, 1 - theta]; check_args = false))
+		end
+	end
+end;
+
 
 # ╔═╡ 35206b84-dbf1-5e89-93d5-f45e222afc26
 md" ## Chapter 31.1-31.2 - Simulation-based calibration checking in model development workflow: the mixture submodel."
@@ -153,20 +180,6 @@ model {
 ###### The Turing translation: `target += log_mix(...)` per observation is a `MixtureModel`."""
 
 
-# ╔═╡ fa644699-a90b-50a1-915a-2b1d117435bd
-begin
-	using BayesianWorkflowTuringPlutoSupport.Turing.Distributions: Categorical
-	@model function mixture_log_mix(y)
-		mu1 ~ Normal(3, 1)
-		mu2 ~ Normal(3, 1)
-		theta ~ Uniform(0, 1)
-		for n in eachindex(y)
-			y[n] ~ MixtureModel([LogPoisson(mu1), LogPoisson(mu2)], Categorical([theta, 1 - theta]; check_args = false))
-		end
-	end
-end;
-
-
 # ╔═╡ b34faa88-d383-5033-8047-72b7a993d7a8
 begin
 	fits_log_mix = [turing_sample(mixture_log_mix(generate_mixture(Xoshiro(s))[2].y); rng = Xoshiro(1)) for s in 1:10]
@@ -210,19 +223,6 @@ model {
 }
 ```
 ###### The Turing translation: `ordered[2] mu` with two normal(3, 1) priors is `ordered(MvNormal(fill(3.0, 2), I))`, the normal density on ``\mu_1 < \mu_2``; as in Stan, the density is not renormalized (a constant). The draws are named `mu.1` and `mu.2`, as in Stan."""
-
-
-# ╔═╡ d5962849-1816-563c-beff-10423626a27a
-begin
-	using BayesianWorkflowTuringPlutoSupport.LinearAlgebra: I
-	@model function mixture_ordered(y)
-		mu ~ ordered(MvNormal(fill(3.0, 2), I))
-		theta ~ Uniform(0, 1)
-		for n in eachindex(y)
-			y[n] ~ MixtureModel([LogPoisson(mu[1]), LogPoisson(mu[2])], Categorical([theta, 1 - theta]; check_args = false))
-		end
-	end
-end;
 
 
 # ╔═╡ 0e856911-dc5b-5284-b629-42647af0775c

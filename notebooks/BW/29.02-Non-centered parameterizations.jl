@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v1.1.0
+# v1.1.2
 
 using Markdown
 using InteractiveUtils
@@ -16,6 +16,49 @@ begin
 	# Support functions, Bayesian Workflow data and Turing.jl
 	using BayesianWorkflowTuringPlutoSupport
 end
+
+# ╔═╡ 412fec50-a69d-42f6-b00a-1b34654d2fb9
+begin
+	using BayesianWorkflowTuringPlutoSupport: ReverseDiff
+	using BayesianWorkflowTuringPlutoSupport.ReverseDiff: TrackedArray, TrackedReal
+	# the log likelihood: Stan's bernoulli_logit_glm(X, alpha, b) with alpha = a + a_respondent + a_item
+	function park_loglik(a, b, a_respondent, a_item, d)
+		eta = a .+ a_respondent[d.respondent] .+ a_item[d.item] .+ d.X * b
+		sum(d.y .* eta .- log1pexp.(eta))
+	end
+	# its gradient, in one loop over the answers
+	function park_loglik_grad(a, b, a_respondent, a_item, d)
+		g_a, g_b, g_r, g_i = 0.0, zeros(length(b)), zeros(length(a_respondent)), zeros(length(a_item))
+		@inbounds for n in eachindex(d.y)
+			r, i = d.respondent[n], d.item[n]
+			η = a + a_respondent[r] + a_item[i]
+			for l in eachindex(b)
+				η += d.X[n, l] * b[l]
+			end
+			g = d.y[n] - logistic(η)
+			g_a += g; g_r[r] += g; g_i[i] += g
+			for l in eachindex(b)
+				g_b[l] += d.X[n, l] * g
+			end
+		end
+		g_a, g_b, g_r, g_i
+	end
+	park_loglik(a::TrackedReal, b::TrackedArray, a_respondent::TrackedArray, a_item::TrackedArray, d) =
+		ReverseDiff.track(park_loglik, a, b, a_respondent, a_item, d)
+	BayesianWorkflowTuringPlutoSupport.ReverseDiff.@grad function park_loglik(a, b, a_respondent, a_item, d)
+		# read the current values in both passes: a compiled tape is used for every draw
+		vals() = ReverseDiff.value.((a, b, a_respondent, a_item))
+		back(Δ) = (map(g -> Δ * g, park_loglik_grad(vals()..., d))..., nothing)
+		park_loglik(vals()..., d), back
+	end
+	# the gradient of `sum_to_zero` is `sum_to_zero_adjoint`
+	stz(x) = sum_to_zero(x)
+	stz(x::TrackedArray) = ReverseDiff.track(stz, x)
+	BayesianWorkflowTuringPlutoSupport.ReverseDiff.@grad stz(x) =
+		sum_to_zero(ReverseDiff.value(x)), Δ -> (sum_to_zero_adjoint(Δ),)
+	nuts_park(warmup) = NUTS(warmup, 0.8; max_depth = 8, adtype = AutoReverseDiff(; compile = true))
+end;
+
 
 # ╔═╡ 15a333e6-17c7-4899-ba50-d744bf8d1c15
 md" ## Chapter 29.4 - Sampling problems with latent variables, no vehicles in the park: non-centered parameterizations."
@@ -107,49 +150,6 @@ model {
 }
 ```
 """
-
-
-# ╔═╡ 412fec50-a69d-42f6-b00a-1b34654d2fb9
-begin
-	using BayesianWorkflowTuringPlutoSupport: ReverseDiff
-	using BayesianWorkflowTuringPlutoSupport.ReverseDiff: TrackedArray, TrackedReal
-	# the log likelihood: Stan's bernoulli_logit_glm(X, alpha, b) with alpha = a + a_respondent + a_item
-	function park_loglik(a, b, a_respondent, a_item, d)
-		eta = a .+ a_respondent[d.respondent] .+ a_item[d.item] .+ d.X * b
-		sum(d.y .* eta .- log1pexp.(eta))
-	end
-	# its gradient, in one loop over the answers
-	function park_loglik_grad(a, b, a_respondent, a_item, d)
-		g_a, g_b, g_r, g_i = 0.0, zeros(length(b)), zeros(length(a_respondent)), zeros(length(a_item))
-		@inbounds for n in eachindex(d.y)
-			r, i = d.respondent[n], d.item[n]
-			η = a + a_respondent[r] + a_item[i]
-			for l in eachindex(b)
-				η += d.X[n, l] * b[l]
-			end
-			g = d.y[n] - logistic(η)
-			g_a += g; g_r[r] += g; g_i[i] += g
-			for l in eachindex(b)
-				g_b[l] += d.X[n, l] * g
-			end
-		end
-		g_a, g_b, g_r, g_i
-	end
-	park_loglik(a::TrackedReal, b::TrackedArray, a_respondent::TrackedArray, a_item::TrackedArray, d) =
-		ReverseDiff.track(park_loglik, a, b, a_respondent, a_item, d)
-	BayesianWorkflowTuringPlutoSupport.ReverseDiff.@grad function park_loglik(a, b, a_respondent, a_item, d)
-		# read the current values in both passes: a compiled tape is used for every draw
-		vals() = ReverseDiff.value.((a, b, a_respondent, a_item))
-		back(Δ) = (map(g -> Δ * g, park_loglik_grad(vals()..., d))..., nothing)
-		park_loglik(vals()..., d), back
-	end
-	# the gradient of `sum_to_zero` is `sum_to_zero_adjoint`
-	stz(x) = sum_to_zero(x)
-	stz(x::TrackedArray) = ReverseDiff.track(stz, x)
-	BayesianWorkflowTuringPlutoSupport.ReverseDiff.@grad stz(x) =
-		sum_to_zero(ReverseDiff.value(x)), Δ -> (sum_to_zero_adjoint(Δ),)
-	nuts_park(warmup) = NUTS(warmup, 0.8; max_depth = 8, adtype = AutoReverseDiff(; compile = true))
-end;
 
 
 # ╔═╡ 0e19f8a2-34bc-44ab-aeff-45c968ce538b

@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v1.1.0
+# v1.1.2
 
 using Markdown
 using InteractiveUtils
@@ -18,6 +18,50 @@ begin
 	# Support functions, Bayesian Workflow data and Turing.jl
 	using BayesianWorkflowTuringPlutoSupport
 end
+
+# ╔═╡ b541128e-b981-407e-98be-37e728fc1bdc
+# Helper (for this model only): `gp_loglik` with its hand-written gradient, and the
+# rule that makes ReverseDiff (`AutoReverseDiff`) use it.
+begin
+	using BayesianWorkflowTuringPlutoSupport: ReverseDiff
+	using BayesianWorkflowTuringPlutoSupport.ReverseDiff: TrackedArray, TrackedReal
+	# the gradient of gp_loglik with respect to mu, rho, alpha and z
+	function gp_loglik_grad(mu, rho, alpha, z, x, n, y)
+		D2 = [(a - b)^2 for a in x, b in x]
+		E = alpha^2 .* exp.(-D2 ./ (2rho^2))
+		C = cholesky(Symmetric(E + 1e-8I); check = false)
+		issuccess(C) || return zero(mu), 0.0, 0.0, zero(z)
+		L = C.L
+		gF = y .- n .* logistic.(mu' .+ L * z)      # d loglik / d F
+		W = L' * gF
+		# d loglik / d L = gF zᵀ; with dL = L Φ(L⁻¹ dK L⁻ᵀ), d loglik = ⟨S, dK⟩ for
+		# S = L⁻ᵀ Φ(Lᵀ gF zᵀ) L⁻¹ (Φ: the lower triangle, diagonal halved)
+		P = Matrix(LowerTriangular(W * z'))
+		P[diagind(P)] ./= 2
+		S = (L' \ P) / L
+		vec(sum(gF; dims = 1)), sum(S .* E .* D2) / rho^3, 2 * sum(S .* E) / alpha, W
+	end
+	gp_loglik(mu::TrackedArray, rho::TrackedReal, alpha::TrackedReal, z::TrackedArray, x, n, y) =
+		ReverseDiff.track(gp_loglik, mu, rho, alpha, z, x, n, y)
+	BayesianWorkflowTuringPlutoSupport.ReverseDiff.@grad function gp_loglik(mu, rho, alpha, z, x, n, y)
+		# read the current values in both passes: a compiled tape is used for every draw
+		vals() = ReverseDiff.value.((mu, rho, alpha, z))
+		back(Δ) = (map(g -> Δ * g, gp_loglik_grad(vals()..., x, n, y))..., nothing, nothing, nothing)
+		gp_loglik(vals()..., x, n, y), back
+	end
+	gp_sampler = NUTS(1000, 0.8; adtype = AutoReverseDiff(; compile = true))
+	# for these small matrices one BLAS thread is fastest (several threads can be
+	# many times slower, in particular on a busy machine)
+	BLAS.set_num_threads(1)
+	# the log density that Turing samples, on the unconstrained scale (mu, log(rho), log(alpha), vec(z))
+	function unconstrained(model; adtype = AutoReverseDiff(; compile = true))
+		DP = Turing.DynamicPPL
+		DP.LogDensityFunction(model, DP.getlogjoint_internal, DP.link(DP.VarInfo(Xoshiro(1), model), model); adtype)
+	end
+	logdensity(ℓ, q) = Turing.DynamicPPL.LogDensityProblems.logdensity(ℓ, q)
+	logdensity_and_gradient(ℓ, q) = Turing.DynamicPPL.LogDensityProblems.logdensity_and_gradient(ℓ, q)
+end;
+
 
 # ╔═╡ ac46ac9d-a873-416b-b39d-4ad0901af1a7
 md" ## Chapter 11.8 - Fitting statistical models: exercises 11.3, 11.4, 11.6 and 11.7."
@@ -152,50 +196,6 @@ The posterior of this model needs long trajectories: NUTS uses hundreds of leapf
 "
 
 
-# ╔═╡ b541128e-b981-407e-98be-37e728fc1bdc
-# Helper (for this model only): `gp_loglik` with its hand-written gradient, and the
-# rule that makes ReverseDiff (`AutoReverseDiff`) use it.
-begin
-	using BayesianWorkflowTuringPlutoSupport: ReverseDiff
-	using BayesianWorkflowTuringPlutoSupport.ReverseDiff: TrackedArray, TrackedReal
-	# the gradient of gp_loglik with respect to mu, rho, alpha and z
-	function gp_loglik_grad(mu, rho, alpha, z, x, n, y)
-		D2 = [(a - b)^2 for a in x, b in x]
-		E = alpha^2 .* exp.(-D2 ./ (2rho^2))
-		C = cholesky(Symmetric(E + 1e-8I); check = false)
-		issuccess(C) || return zero(mu), 0.0, 0.0, zero(z)
-		L = C.L
-		gF = y .- n .* logistic.(mu' .+ L * z)      # d loglik / d F
-		W = L' * gF
-		# d loglik / d L = gF zᵀ; with dL = L Φ(L⁻¹ dK L⁻ᵀ), d loglik = ⟨S, dK⟩ for
-		# S = L⁻ᵀ Φ(Lᵀ gF zᵀ) L⁻¹ (Φ: the lower triangle, diagonal halved)
-		P = Matrix(LowerTriangular(W * z'))
-		P[diagind(P)] ./= 2
-		S = (L' \ P) / L
-		vec(sum(gF; dims = 1)), sum(S .* E .* D2) / rho^3, 2 * sum(S .* E) / alpha, W
-	end
-	gp_loglik(mu::TrackedArray, rho::TrackedReal, alpha::TrackedReal, z::TrackedArray, x, n, y) =
-		ReverseDiff.track(gp_loglik, mu, rho, alpha, z, x, n, y)
-	BayesianWorkflowTuringPlutoSupport.ReverseDiff.@grad function gp_loglik(mu, rho, alpha, z, x, n, y)
-		# read the current values in both passes: a compiled tape is used for every draw
-		vals() = ReverseDiff.value.((mu, rho, alpha, z))
-		back(Δ) = (map(g -> Δ * g, gp_loglik_grad(vals()..., x, n, y))..., nothing, nothing, nothing)
-		gp_loglik(vals()..., x, n, y), back
-	end
-	gp_sampler = NUTS(1000, 0.8; adtype = AutoReverseDiff(; compile = true))
-	# for these small matrices one BLAS thread is fastest (several threads can be
-	# many times slower, in particular on a busy machine)
-	BLAS.set_num_threads(1)
-	# the log density that Turing samples, on the unconstrained scale (mu, log(rho), log(alpha), vec(z))
-	function unconstrained(model; adtype = AutoReverseDiff(; compile = true))
-		DP = Turing.DynamicPPL
-		DP.LogDensityFunction(model, DP.getlogjoint_internal, DP.link(DP.VarInfo(Xoshiro(1), model), model); adtype)
-	end
-	logdensity(ℓ, q) = Turing.DynamicPPL.LogDensityProblems.logdensity(ℓ, q)
-	logdensity_and_gradient(ℓ, q) = Turing.DynamicPPL.LogDensityProblems.logdensity_and_gradient(ℓ, q)
-end;
-
-
 # ╔═╡ f5a20911-efa0-40a3-97dd-1d8528d0525d
 md"
 (b) The log of the unnormalized posterior density in Julia, on Stan's unconstrained scale (``\log \rho``, ``\log \alpha``, including the log Jacobian):
@@ -300,38 +300,6 @@ end
 md"
 The CmdStan notebook compares MCMC with Pathfinder, a fast approximate method of Stan. Here, as in the DynamicHMC notebook, a Laplace approximation takes its place: a normal distribution at the mode of the log density on the unconstrained scale (including the log Jacobian, as Pathfinder and Stan's `laplace` with `jacobian = true` approximate the posterior there), with the covariance from the Hessian (finite differences of the gradient), and 4000 draws from it transformed back. Like Pathfinder it is a quick look rather than the final fit:
 "
-
-
-# ╔═╡ 37901711-467e-470a-afec-c3cd11c1bfd6
-import Optim
-
-# ╔═╡ 3395c290-dfbb-45cb-a21a-2cda322e7173
-begin
-	using Optim
-	function gp_laplace(a; ndraws = 4000, rng = Xoshiro(114), h = 1e-5)
-		ℓ, J = unconstrained(gp_model(a)), length(a.ages)
-		grad(q) = copy(logdensity_and_gradient(ℓ, q)[2])
-		res = optimize(q -> -logdensity(ℓ, q), (G, q) -> (G .= .-grad(q)), zeros(4 + 2J), LBFGS(),
-			Optim.Options(iterations = 10_000))
-		q̂ = Optim.minimizer(res)
-		H = reduce(hcat, map(eachindex(q̂)) do i
-			e = [j == i ? h : 0.0 for j in eachindex(q̂)]
-			(grad(q̂ .+ e) .- grad(q̂ .- e)) ./ 2h
-		end)
-		Q = rand(rng, MvNormal(q̂, Symmetric(inv(-(H + H') / 2))), ndraws)
-		Q[3:4, :] .= exp.(Q[3:4, :])
-		cols = ["mu.1"; "mu.2"; "rho"; "alpha"; ["z.$j.$s" for s in 1:2 for j in 1:J]]
-		(post = DataFrame(permutedims(Q), cols), converged = Optim.converged(res))
-	end
-	t_mcmc = @elapsed chn_gp1 = turing_sample(m_gp1; sampler = gp_sampler, rng = Xoshiro(114))
-	t_la = @elapsed la_gp1 = gp_laplace(agg1)
-	pm = gp_gq!(posterior_df(chn_gp1), agg1)
-	pl = gp_gq!(la_gp1.post, agg1)
-	(seconds_mcmc = t_mcmc, seconds_laplace = t_la, laplace_converged = la_gp1.converged,
-	 rho_mcmc = median(pm.rho), rho_laplace = median(pl.rho),
-	 max_abs_diff_median_p = maximum(abs(median(pm[:, c]) - median(pl[:, c])) for c in names(pm, r"^p\.")),
-	 rhat_max = maximum(rhat(draws_matrix(chn_gp1, v)) for v in ["mu.1", "mu.2", "rho", "alpha"]))
-end
 
 
 # ╔═╡ b771a883-090b-448d-97be-cabc3e1db71b
@@ -529,6 +497,38 @@ md"
 if compare_stan
 	stan_timing = DataFrame([res_gp5.timing, res_gp1.timing])
 end
+
+# ╔═╡ 37901711-467e-470a-afec-c3cd11c1bfd6
+import Optim
+
+# ╔═╡ 3395c290-dfbb-45cb-a21a-2cda322e7173
+begin
+	using Optim
+	function gp_laplace(a; ndraws = 4000, rng = Xoshiro(114), h = 1e-5)
+		ℓ, J = unconstrained(gp_model(a)), length(a.ages)
+		grad(q) = copy(logdensity_and_gradient(ℓ, q)[2])
+		res = optimize(q -> -logdensity(ℓ, q), (G, q) -> (G .= .-grad(q)), zeros(4 + 2J), LBFGS(),
+			Optim.Options(iterations = 10_000))
+		q̂ = Optim.minimizer(res)
+		H = reduce(hcat, map(eachindex(q̂)) do i
+			e = [j == i ? h : 0.0 for j in eachindex(q̂)]
+			(grad(q̂ .+ e) .- grad(q̂ .- e)) ./ 2h
+		end)
+		Q = rand(rng, MvNormal(q̂, Symmetric(inv(-(H + H') / 2))), ndraws)
+		Q[3:4, :] .= exp.(Q[3:4, :])
+		cols = ["mu.1"; "mu.2"; "rho"; "alpha"; ["z.$j.$s" for s in 1:2 for j in 1:J]]
+		(post = DataFrame(permutedims(Q), cols), converged = Optim.converged(res))
+	end
+	t_mcmc = @elapsed chn_gp1 = turing_sample(m_gp1; sampler = gp_sampler, rng = Xoshiro(114))
+	t_la = @elapsed la_gp1 = gp_laplace(agg1)
+	pm = gp_gq!(posterior_df(chn_gp1), agg1)
+	pl = gp_gq!(la_gp1.post, agg1)
+	(seconds_mcmc = t_mcmc, seconds_laplace = t_la, laplace_converged = la_gp1.converged,
+	 rho_mcmc = median(pm.rho), rho_laplace = median(pl.rho),
+	 max_abs_diff_median_p = maximum(abs(median(pm[:, c]) - median(pl[:, c])) for c in names(pm, r"^p\.")),
+	 rhat_max = maximum(rhat(draws_matrix(chn_gp1, v)) for v in ["mu.1", "mu.2", "rho", "alpha"]))
+end
+
 
 # ╔═╡ Cell order:
 # ╠═7b926547-f724-4e3f-9445-68eb6348b80a

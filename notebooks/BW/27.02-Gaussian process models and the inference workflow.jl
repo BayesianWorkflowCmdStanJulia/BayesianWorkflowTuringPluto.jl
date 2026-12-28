@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v1.1.0
+# v1.1.2
 
 using Markdown
 using InteractiveUtils
@@ -18,6 +18,55 @@ begin
 	# Support functions, Bayesian Workflow data and Turing.jl
 	using BayesianWorkflowTuringPlutoSupport
 end
+
+# ╔═╡ 87cf0952-0535-5f45-bf15-c6b2046ce631
+# The functions of gpbasisfun_functions.stan
+begin
+	const SF = Distributions.SpecialFunctions
+	using BayesianWorkflowTuringPlutoSupport: ForwardDiff, ReverseDiff
+	using BayesianWorkflowTuringPlutoSupport.ReverseDiff: TrackedArray, TrackedReal
+	# log(besselix(j, a)) = log(I_j(a)) - a and its derivative with respect to a. For large a
+	# besselix fails (AMOS error), and the asymptotic expansion of I_j is used.
+	function log_besselix_d(j, a::Float64)
+		if a < 1000
+			b = SF.besselix(j, a)
+			log(b), (SF.besselix(j - 1, a) + SF.besselix(j + 1, a)) / (2b) - 1
+		else
+			μ = 4j^2
+			S, dS, c = 1.0, 0.0, 1.0
+			for k in 1:12
+				c *= -(μ - (2k - 1)^2) / (k * 8a)
+				S += c
+				dS -= k * c / a
+			end
+			-0.5 * log(2π * a) + log(S), -0.5 / a + dS / S
+		end
+	end
+	log_besselix(j, a::Float64) = first(log_besselix_d(j, a))
+	function log_besselix(j, a::ForwardDiff.Dual{T}) where {T}           # for the ForwardDiff check
+		v, d = log_besselix_d(j, ForwardDiff.value(a))
+		ForwardDiff.Dual{T}(v, d * ForwardDiff.partials(a))
+	end
+	function diagSPD_periodic(alpha, rho, J)
+		a = 1 / rho^2
+		q = [alpha * sqrt(2 * exp(log_besselix(j, a))) for j in 1:J]   # exp(log(alpha) + 0.5 * (log(2) - a + log(I_j(a))))
+		[q; q]
+	end
+	# its gradient rule: ds/dalpha = s / alpha and ds/drho = s / 2 * d log(besselix(j, a))/da * da/drho
+	diagSPD_periodic(alpha::TrackedReal, rho::TrackedReal, J) = ReverseDiff.track(diagSPD_periodic, alpha, rho, J)
+	BayesianWorkflowTuringPlutoSupport.ReverseDiff.@grad function diagSPD_periodic(alpha, rho, J)
+		# read the current values in both passes: a compiled tape is used for every draw
+		vals() = ReverseDiff.value.((alpha, rho))
+		function back(Δ)
+			α, ρ = vals()
+			s = diagSPD_periodic(α, ρ, J)
+			d = [last(log_besselix_d(j, 1 / ρ^2)) for j in 1:J]
+			(dot(Δ, s) / α, dot(Δ, s .* [d; d]) / 2 * (-2 / ρ^3), nothing)
+		end
+		diagSPD_periodic(vals()..., J), back
+	end
+end;
+
 
 # ╔═╡ 6409e280-099a-567e-9921-d4beb60619cd
 md" ## Chapter 27.3-27.4 - Model building, time-series decomposition for birthdays: Gaussian processes and the inference workflow."
@@ -89,55 +138,6 @@ All Stan programs of this chapter (`gpbf1.stan` to `gpbf8rhs.stan`) share one st
 * `gp_gq` gives the generated quantities of a draw, and `gp_loglik` the pointwise log likelihood for PSIS-LOO.
 * Model 5 uses Stan's `multiplier` for ``\beta_{f_4}``: it is sampled as ``z_{f_4} \sim \text{normal}(0, 1)``, with ``\beta_{f_4} = \text{scale} \cdot z_{f_4}`` added to the draws.
 """
-
-
-# ╔═╡ 87cf0952-0535-5f45-bf15-c6b2046ce631
-# The functions of gpbasisfun_functions.stan
-begin
-	const SF = Distributions.SpecialFunctions
-	using BayesianWorkflowTuringPlutoSupport: ForwardDiff, ReverseDiff
-	using BayesianWorkflowTuringPlutoSupport.ReverseDiff: TrackedArray, TrackedReal
-	# log(besselix(j, a)) = log(I_j(a)) - a and its derivative with respect to a. For large a
-	# besselix fails (AMOS error), and the asymptotic expansion of I_j is used.
-	function log_besselix_d(j, a::Float64)
-		if a < 1000
-			b = SF.besselix(j, a)
-			log(b), (SF.besselix(j - 1, a) + SF.besselix(j + 1, a)) / (2b) - 1
-		else
-			μ = 4j^2
-			S, dS, c = 1.0, 0.0, 1.0
-			for k in 1:12
-				c *= -(μ - (2k - 1)^2) / (k * 8a)
-				S += c
-				dS -= k * c / a
-			end
-			-0.5 * log(2π * a) + log(S), -0.5 / a + dS / S
-		end
-	end
-	log_besselix(j, a::Float64) = first(log_besselix_d(j, a))
-	function log_besselix(j, a::ForwardDiff.Dual{T}) where {T}           # for the ForwardDiff check
-		v, d = log_besselix_d(j, ForwardDiff.value(a))
-		ForwardDiff.Dual{T}(v, d * ForwardDiff.partials(a))
-	end
-	function diagSPD_periodic(alpha, rho, J)
-		a = 1 / rho^2
-		q = [alpha * sqrt(2 * exp(log_besselix(j, a))) for j in 1:J]   # exp(log(alpha) + 0.5 * (log(2) - a + log(I_j(a))))
-		[q; q]
-	end
-	# its gradient rule: ds/dalpha = s / alpha and ds/drho = s / 2 * d log(besselix(j, a))/da * da/drho
-	diagSPD_periodic(alpha::TrackedReal, rho::TrackedReal, J) = ReverseDiff.track(diagSPD_periodic, alpha, rho, J)
-	BayesianWorkflowTuringPlutoSupport.ReverseDiff.@grad function diagSPD_periodic(alpha, rho, J)
-		# read the current values in both passes: a compiled tape is used for every draw
-		vals() = ReverseDiff.value.((alpha, rho))
-		function back(Δ)
-			α, ρ = vals()
-			s = diagSPD_periodic(α, ρ, J)
-			d = [last(log_besselix_d(j, 1 / ρ^2)) for j in 1:J]
-			(dot(Δ, s) / α, dot(Δ, s .* [d; d]) / 2 * (-2 / ρ^3), nothing)
-		end
-		diagSPD_periodic(vals()..., J), back
-	end
-end;
 
 
 # ╔═╡ 1555089c-2f74-5a40-bab3-95688ceccde5

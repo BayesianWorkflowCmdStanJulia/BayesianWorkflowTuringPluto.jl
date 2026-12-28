@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v1.1.0
+# v1.1.2
 
 using Markdown
 using InteractiveUtils
@@ -179,6 +179,63 @@ begin
 	end
 end;
 
+# ╔═╡ d72b6659-bd6e-417a-8f5c-bfdf62bfe0eb
+begin
+	using BayesianWorkflowTuringPlutoSupport.LinearAlgebra: Symmetric, I
+	# the positions y[:, 1:2] (m = 1)
+	planet_positions(θ) = kepler_positions(θ.q0, θ.p0, θ.k, θ.star, ts)
+	@model function planetary_motion_star(q_obs, sigma)
+		k ~ truncated(Normal(1, 0.001); lower = 0)
+		q0 ~ MvNormal(zeros(2), I)
+		p0 ~ product_distribution([Normal(0, 1), Flat()])
+		star ~ MvNormal(zeros(2), 0.5^2 * I)
+		if p0[2] <= 0
+			@addlogprob! -Inf
+			return
+		end
+		@addlogprob! logpdf(LogNormal(0, 1), p0[2])
+		y = planet_positions((; k, q0, p0, star))
+		if !all(isfinite, y)
+			@addlogprob! -Inf
+			return
+		end
+		q_obs ~ arraydist(Normal.(y, sigma))
+	end
+	data_star = (N = 40, q_obs, time = collect(ts), sigma = 0.01)
+	m_star = planetary_motion_star(q_obs, data_star.sigma)
+	const DP = Turing.DynamicPPL
+	const LDP = DP.LogDensityProblems
+	# the log density on the unconstrained scale, with the log Jacobian, and its gradient
+	unconstrained(model) = DP.LogDensityFunction(model, DP.getlogjoint_internal, DP.LinkAll(); adtype = AutoForwardDiff())
+	# the parameters (a NamedTuple) of a point on the unconstrained scale
+	constrained(ℓ, x) = NamedTuple(Symbol(string(k)) => v for (k, v) in pairs(DP.ParamsWithStats(x, ℓ).params))
+	# L-BFGS from `starts` points uniform on (-2, 2), Stan's default initial values: the log density at the
+	# end (-Inf: the run failed) and the end point, unconstrained (`x`) and on the scale of the parameters (`θ`)
+	function optim_runs(model; starts = 40, rng = Xoshiro(1))
+		ℓ = unconstrained(model)
+		f(x) = (v = LDP.logdensity(ℓ, x); isfinite(v) ? -v : Inf)
+		g!(G, x) = (G .= .-LDP.logdensity_and_gradient(ℓ, x)[2])
+		runs = map(1:starts) do _
+			x0 = 4 .* rand(rng, LDP.dimension(ℓ)) .- 2
+			isfinite(f(x0)) || return (lp = -Inf, x = x0, θ = constrained(ℓ, x0))      # outside the support
+			res = Optim.optimize(f, g!, x0, Optim.LBFGS(), Optim.Options(iterations = 2000))
+			(lp = -Optim.minimum(res), x = Optim.minimizer(res), θ = constrained(ℓ, Optim.minimizer(res)))
+		end
+		DataFrame(runs)
+	end
+	# the Pareto k of importance sampling with the normal (Laplace) approximation at the optimum x̂ as proposal
+	function laplace_pareto_k(model, x̂; ndraws = 1000, rng = Xoshiro(1), h = 1e-5)
+		ℓ = unconstrained(model)
+		grad(x) = copy(LDP.logdensity_and_gradient(ℓ, x)[2])
+		d = length(x̂)
+		H = reduce(hcat, [(grad(x̂ .+ h .* (1:d .== i)) .- grad(x̂ .- h .* (1:d .== i))) ./ 2h for i in 1:d])
+		q = MvNormal(x̂, Symmetric(inv(Symmetric(-(H + H') / 2))))
+		X = rand(rng, q, ndraws)
+		importance_weights([LDP.logdensity(ℓ, collect(x)) - logpdf(q, x) for x in eachcol(X)])[2]
+	end
+end;
+
+
 # ╔═╡ 5e32ca63-780d-461b-addd-b67daee18089
 md"""
 ###### The Stan program (`stan_planetary_motion_star`) and its Turing translation below it. The ODE solution `y` is the closed-form `kepler_positions` (``m = 1``, so ``p_0`` is also the initial velocity). In Stan, `p0` is unconstrained and `p0[2] ~ lognormal(0, 1)` rejects non-positive values; the translation adds the lognormal log density with `@addlogprob!`, ``-\infty`` for ``p_{0,2} \le 0``, so the posterior is the same. The `generated quantities` are computed from the draws below.
@@ -249,63 +306,6 @@ generated quantities {
 }
 ```
 """
-
-
-# ╔═╡ d72b6659-bd6e-417a-8f5c-bfdf62bfe0eb
-begin
-	using BayesianWorkflowTuringPlutoSupport.LinearAlgebra: Symmetric, I
-	# the positions y[:, 1:2] (m = 1)
-	planet_positions(θ) = kepler_positions(θ.q0, θ.p0, θ.k, θ.star, ts)
-	@model function planetary_motion_star(q_obs, sigma)
-		k ~ truncated(Normal(1, 0.001); lower = 0)
-		q0 ~ MvNormal(zeros(2), I)
-		p0 ~ product_distribution([Normal(0, 1), Flat()])
-		star ~ MvNormal(zeros(2), 0.5^2 * I)
-		if p0[2] <= 0
-			@addlogprob! -Inf
-			return
-		end
-		@addlogprob! logpdf(LogNormal(0, 1), p0[2])
-		y = planet_positions((; k, q0, p0, star))
-		if !all(isfinite, y)
-			@addlogprob! -Inf
-			return
-		end
-		q_obs ~ arraydist(Normal.(y, sigma))
-	end
-	data_star = (N = 40, q_obs, time = collect(ts), sigma = 0.01)
-	m_star = planetary_motion_star(q_obs, data_star.sigma)
-	const DP = Turing.DynamicPPL
-	const LDP = DP.LogDensityProblems
-	# the log density on the unconstrained scale, with the log Jacobian, and its gradient
-	unconstrained(model) = DP.LogDensityFunction(model, DP.getlogjoint_internal, DP.LinkAll(); adtype = AutoForwardDiff())
-	# the parameters (a NamedTuple) of a point on the unconstrained scale
-	constrained(ℓ, x) = NamedTuple(Symbol(string(k)) => v for (k, v) in pairs(DP.ParamsWithStats(x, ℓ).params))
-	# L-BFGS from `starts` points uniform on (-2, 2), Stan's default initial values: the log density at the
-	# end (-Inf: the run failed) and the end point, unconstrained (`x`) and on the scale of the parameters (`θ`)
-	function optim_runs(model; starts = 40, rng = Xoshiro(1))
-		ℓ = unconstrained(model)
-		f(x) = (v = LDP.logdensity(ℓ, x); isfinite(v) ? -v : Inf)
-		g!(G, x) = (G .= .-LDP.logdensity_and_gradient(ℓ, x)[2])
-		runs = map(1:starts) do _
-			x0 = 4 .* rand(rng, LDP.dimension(ℓ)) .- 2
-			isfinite(f(x0)) || return (lp = -Inf, x = x0, θ = constrained(ℓ, x0))      # outside the support
-			res = Optim.optimize(f, g!, x0, Optim.LBFGS(), Optim.Options(iterations = 2000))
-			(lp = -Optim.minimum(res), x = Optim.minimizer(res), θ = constrained(ℓ, Optim.minimizer(res)))
-		end
-		DataFrame(runs)
-	end
-	# the Pareto k of importance sampling with the normal (Laplace) approximation at the optimum x̂ as proposal
-	function laplace_pareto_k(model, x̂; ndraws = 1000, rng = Xoshiro(1), h = 1e-5)
-		ℓ = unconstrained(model)
-		grad(x) = copy(LDP.logdensity_and_gradient(ℓ, x)[2])
-		d = length(x̂)
-		H = reduce(hcat, [(grad(x̂ .+ h .* (1:d .== i)) .- grad(x̂ .- h .* (1:d .== i))) ./ 2h for i in 1:d])
-		q = MvNormal(x̂, Symmetric(inv(Symmetric(-(H + H') / 2))))
-		X = rand(rng, q, ndraws)
-		importance_weights([LDP.logdensity(ℓ, collect(x)) - logpdf(q, x) for x in eachcol(X)])[2]
-	end
-end;
 
 
 # ╔═╡ 88a6c728-d2d9-4f20-8d25-68805dba4391

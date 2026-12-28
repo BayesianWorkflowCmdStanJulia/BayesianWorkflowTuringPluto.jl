@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v1.1.0
+# v1.1.2
 
 using Markdown
 using InteractiveUtils
@@ -18,67 +18,6 @@ begin
 	# Support functions, Bayesian Workflow data and Turing.jl
 	using BayesianWorkflowTuringPlutoSupport
 end
-
-# ╔═╡ a07a3b25-dfe9-4d94-9684-8388e0c4e1cc
-md" ## Chapter 26.4 - Model building with latent variables: varying intercepts by track in the transition probabilities."
-
-# ╔═╡ 8cb7f3cc-bdb7-4722-a687-b324aec10458
-md" ##### Set page layout for notebook."
-
-# ╔═╡ 6b7e9484-3be1-4ed9-b297-645e12d45660
-notebook_layout()
-
-# ╔═╡ 62d692a5-7b6d-4a6d-ab26-3cef682f059b
-md"""
-The covariate HMM for the white shark movements of notebook 26.03 gets varying intercepts by track in the transition probabilities, with a non-centered parameterization. The Stan programs are translated to Turing.jl models; the Stan programs themselves run in the comparison section at the end.
-"""
-
-
-# ╔═╡ 5088dcb4-d3fe-4b7f-acd9-49a417b4ed1b
-begin
-	# positions every 5 minutes; tracks are split at gaps of more than 30 minutes
-	sharks = CSV.read(bw_datadir("sharks", "whiteshark_tracks.csv"), DataFrame;
-		stripwhitespace = false, types = Dict(:dateTime => String))
-	# great-circle distance (km) and initial bearing between two positions, as `moveHMM::prepData(type = "LL")`
-	function gcdist(lon1, lat1, lon2, lat2)
-		φ1, φ2, Δφ, Δλ = deg2rad(lat1), deg2rad(lat2), deg2rad(lat2 - lat1), deg2rad(lon2 - lon1)
-		2 * 6371.0 * asin(sqrt(sin(Δφ / 2)^2 + cos(φ1) * cos(φ2) * sin(Δλ / 2)^2))
-	end
-	function bearing(lon1, lat1, lon2, lat2)
-		φ1, φ2, Δλ = deg2rad(lat1), deg2rad(lat2), deg2rad(lon2 - lon1)
-		atan(sin(Δλ) * cos(φ2), cos(φ1) * sin(φ2) - sin(φ1) * cos(φ2) * cos(Δλ))
-	end
-	wrap_angle(a) = mod(a + π, 2π) - π
-	# step t goes from position t to t + 1, the turning angle at t uses positions t - 1, t and t + 1
-	let d = sharks, n = nrow(d)
-		same(t, u) = d.SharksexTrackNo[t] == d.SharksexTrackNo[u] && !ismissing(d.Lat[t]) && !ismissing(d.Lat[u])
-		d.step = Vector{Union{Missing, Float64}}(missing, n)
-		d.angle = Vector{Union{Missing, Float64}}(missing, n)
-		for t in 1:(n - 1)
-			same(t, t + 1) || continue
-			d.step[t] = gcdist(d.Long[t], d.Lat[t], d.Long[t + 1], d.Lat[t + 1])
-			if t > 1 && same(t - 1, t) && d.step[t] > 0 && gcdist(d.Long[t - 1], d.Lat[t - 1], d.Long[t], d.Lat[t]) > 0
-				d.angle[t] = wrap_angle(bearing(d.Long[t], d.Lat[t], d.Long[t + 1], d.Lat[t + 1]) -
-					bearing(d.Long[t - 1], d.Lat[t - 1], d.Long[t], d.Lat[t]))
-			end
-		end
-	end
-	# as in the book: drop two short tracks, code missing values and 4 steps over 1.5 km as -100
-	ws = filter(r -> !(r.SharksexTrackNo in ("WSF9 T4", "WSF9 T3 B ")), sharks)
-	steplength = [ismissing(x) || x > 1.5 ? -100.0 : x for x in ws.step]
-	turnangle = [ismissing(x) ? -100.0 : x for x in ws.angle]
-	track_names = sort(unique(ws.SharksexTrackNo))
-	track_index = [findfirst(==(s), track_names) for s in ws.SharksexTrackNo]
-	minute_of_day = [parse(Int, x[12:13]) * 60 + parse(Int, x[15:16]) for x in ws.dateTime]
-	hmm_data = (Nstates = 2, Tlen = nrow(ws), track_index, steplength, angle = turnangle, Ntracks = length(track_names))
-	(observations = nrow(ws), tracks = length(track_names), sharks = length(unique(ws.SharkName)),
-		steps = count(>=(0), steplength), zero_steps = count(==(0), steplength), angles = count(>(-π), turnangle))
-end
-
-# ╔═╡ 91924efd-1a48-437c-881f-7ce9862a1236
-md"
-The forward algorithm and the state-dependent log densities, as in notebook 26.01 (see there for the details):
-"
 
 # ╔═╡ 644ce92b-ca1a-4008-8329-009616ad8ab4
 begin
@@ -147,6 +86,138 @@ begin
 	end
 end;
 
+
+# ╔═╡ 5c358f7b-ddb0-4a35-b617-f0d3210e8ce6
+begin
+	using BayesianWorkflowTuringPlutoSupport: ForwardDiff, ReverseDiff
+	using BayesianWorkflowTuringPlutoSupport.ReverseDiff: TrackedArray
+	# the data of the model: the observations of each track and Stan's shark_index, one per track
+	function cre_model_data(data)
+		d = SharkData(data)
+		starts = findall(d.first)
+		stops = [starts[2:end] .- 1; length(d.first)]
+		all(k -> allequal(data.shark_index[starts[k]:stops[k]]), eachindex(starts)) ||
+			error("shark_index must be constant within a track")
+		(d = d, X = permutedims(data.covs), tracks = [a:b for (a, b) in zip(starts, stops)],
+			shark_index = data.shark_index[starts], Nsharks = data.Nsharks)
+	end
+	# the log likelihood of track k, given the 24 parameters shared by all tracks (the vector v, in the order
+	# below) and the two raw intercepts of the track's shark: randeff_tpm = mu_tpm + sigma_tpm * randeff_tpm_raw
+	function track_loglik(m, k, v, raw1, raw2)
+		mu, sigma, mixp, xangle, yangle = (v[1], v[2]), (v[3], v[4]), (v[5], v[6]), (v[7], v[8]), (v[9], v[10])
+		beta, initial_dist = reshape(view(v, 11:18), 2, 4), (v[19], v[20])
+		mu_tpm, sigma_tpm = (v[21], v[22]), (v[23], v[24])
+		e1 = Emission(mu[1], sigma[1], mixp[1], xangle[1], yangle[1])
+		e2 = Emission(mu[2], sigma[2], mixp[2], xangle[2], yangle[2])
+		re1, re2 = mu_tpm[1] + sigma_tpm[1] * raw1, mu_tpm[2] + sigma_tpm[2] * raw2
+		logtpm(t) = logtpm_logit(linpred(m.X, beta, 1, t, re1), linpred(m.X, beta, 2, t, re2))
+		hmm_loglik(m.d, e1, e2, log(initial_dist[1]), log(initial_dist[2]), logtpm, m.tracks[k])
+	end
+	cre_loglik(v, raw, m) = sum(k -> track_loglik(m, k, v, raw[1, m.shark_index[k]], raw[2, m.shark_index[k]]),
+		eachindex(m.tracks))
+	@model function shark_hmm_cre(m)
+		mu ~ filldist(truncated(Normal(0.15, 0.05); lower = 0), 2)
+		sigma ~ filldist(truncated(TDist(3); lower = 0), 2)
+		mixp ~ filldist(Beta(10, 1), 2)
+		xangle ~ filldist(Normal(0, 1), 2)
+		yangle ~ filldist(Normal(0, 0.5), 2)
+		beta ~ filldist(Normal(0, 1), 2, 4)
+		initial_dist ~ Dirichlet(2, 1)
+		mu_tpm ~ filldist(Normal(-2, 1), 2)
+		sigma_tpm ~ filldist(truncated(Normal(0.2, 0.5); lower = 0), 2)
+		randeff_tpm_raw ~ filldist(Normal(0, 1), 2, m.Nsharks)
+		v = foldl(vcat, (mu, sigma, mixp, xangle, yangle, vec(beta), initial_dist, mu_tpm, sigma_tpm))
+		@addlogprob! cre_loglik(v, randeff_tpm_raw, m)
+	end
+
+	# The gradient of cre_loglik, track by track: ForwardDiff on the 26 numbers the log likelihood of
+	# a track depends on, in one pass
+	function cre_loglik_grad(v, raw, m)
+		gv, graw = zeros(length(v)), zeros(size(raw))
+		z = [v; 0.0; 0.0]
+		res = ForwardDiff.DiffResults.GradientResult(similar(z))
+		for k in eachindex(m.tracks)
+			j = m.shark_index[k]
+			z[25], z[26] = raw[1, j], raw[2, j]
+			g(zz) = track_loglik(m, k, view(zz, 1:24), zz[25], zz[26])
+			ForwardDiff.gradient!(res, g, z, ForwardDiff.GradientConfig(g, z, ForwardDiff.Chunk{26}()))
+			gk = ForwardDiff.DiffResults.gradient(res)
+			gv .+= view(gk, 1:24)
+			graw[1, j] += gk[25]
+			graw[2, j] += gk[26]
+		end
+		gv, graw
+	end
+	cre_loglik(v::TrackedArray, raw::TrackedArray, m) = ReverseDiff.track(cre_loglik, v, raw, m)
+	BayesianWorkflowTuringPlutoSupport.ReverseDiff.@grad function cre_loglik(v, raw, m)
+		# read the current values in both passes: a compiled tape is used for every draw
+		vals() = ReverseDiff.value.((v, raw))
+		back(Δ) = (map(g -> Δ * g, cre_loglik_grad(vals()..., m))..., nothing)
+		cre_loglik(vals()..., m), back
+	end
+end;
+
+
+# ╔═╡ a07a3b25-dfe9-4d94-9684-8388e0c4e1cc
+md" ## Chapter 26.4 - Model building with latent variables: varying intercepts by track in the transition probabilities."
+
+# ╔═╡ 8cb7f3cc-bdb7-4722-a687-b324aec10458
+md" ##### Set page layout for notebook."
+
+# ╔═╡ 6b7e9484-3be1-4ed9-b297-645e12d45660
+notebook_layout()
+
+# ╔═╡ 62d692a5-7b6d-4a6d-ab26-3cef682f059b
+md"""
+The covariate HMM for the white shark movements of notebook 26.03 gets varying intercepts by track in the transition probabilities, with a non-centered parameterization. The Stan programs are translated to Turing.jl models; the Stan programs themselves run in the comparison section at the end.
+"""
+
+
+# ╔═╡ 5088dcb4-d3fe-4b7f-acd9-49a417b4ed1b
+begin
+	# positions every 5 minutes; tracks are split at gaps of more than 30 minutes
+	sharks = CSV.read(bw_datadir("sharks", "whiteshark_tracks.csv"), DataFrame;
+		stripwhitespace = false, types = Dict(:dateTime => String))
+	# great-circle distance (km) and initial bearing between two positions, as `moveHMM::prepData(type = "LL")`
+	function gcdist(lon1, lat1, lon2, lat2)
+		φ1, φ2, Δφ, Δλ = deg2rad(lat1), deg2rad(lat2), deg2rad(lat2 - lat1), deg2rad(lon2 - lon1)
+		2 * 6371.0 * asin(sqrt(sin(Δφ / 2)^2 + cos(φ1) * cos(φ2) * sin(Δλ / 2)^2))
+	end
+	function bearing(lon1, lat1, lon2, lat2)
+		φ1, φ2, Δλ = deg2rad(lat1), deg2rad(lat2), deg2rad(lon2 - lon1)
+		atan(sin(Δλ) * cos(φ2), cos(φ1) * sin(φ2) - sin(φ1) * cos(φ2) * cos(Δλ))
+	end
+	wrap_angle(a) = mod(a + π, 2π) - π
+	# step t goes from position t to t + 1, the turning angle at t uses positions t - 1, t and t + 1
+	let d = sharks, n = nrow(d)
+		same(t, u) = d.SharksexTrackNo[t] == d.SharksexTrackNo[u] && !ismissing(d.Lat[t]) && !ismissing(d.Lat[u])
+		d.step = Vector{Union{Missing, Float64}}(missing, n)
+		d.angle = Vector{Union{Missing, Float64}}(missing, n)
+		for t in 1:(n - 1)
+			same(t, t + 1) || continue
+			d.step[t] = gcdist(d.Long[t], d.Lat[t], d.Long[t + 1], d.Lat[t + 1])
+			if t > 1 && same(t - 1, t) && d.step[t] > 0 && gcdist(d.Long[t - 1], d.Lat[t - 1], d.Long[t], d.Lat[t]) > 0
+				d.angle[t] = wrap_angle(bearing(d.Long[t], d.Lat[t], d.Long[t + 1], d.Lat[t + 1]) -
+					bearing(d.Long[t - 1], d.Lat[t - 1], d.Long[t], d.Lat[t]))
+			end
+		end
+	end
+	# as in the book: drop two short tracks, code missing values and 4 steps over 1.5 km as -100
+	ws = filter(r -> !(r.SharksexTrackNo in ("WSF9 T4", "WSF9 T3 B ")), sharks)
+	steplength = [ismissing(x) || x > 1.5 ? -100.0 : x for x in ws.step]
+	turnangle = [ismissing(x) ? -100.0 : x for x in ws.angle]
+	track_names = sort(unique(ws.SharksexTrackNo))
+	track_index = [findfirst(==(s), track_names) for s in ws.SharksexTrackNo]
+	minute_of_day = [parse(Int, x[12:13]) * 60 + parse(Int, x[15:16]) for x in ws.dateTime]
+	hmm_data = (Nstates = 2, Tlen = nrow(ws), track_index, steplength, angle = turnangle, Ntracks = length(track_names))
+	(observations = nrow(ws), tracks = length(track_names), sharks = length(unique(ws.SharkName)),
+		steps = count(>=(0), steplength), zero_steps = count(==(0), steplength), angles = count(>(-π), turnangle))
+end
+
+# ╔═╡ 91924efd-1a48-437c-881f-7ce9862a1236
+md"
+The forward algorithm and the state-dependent log densities, as in notebook 26.01 (see there for the details):
+"
 
 # ╔═╡ 8c82ad5d-7ef4-4e45-bc42-7aff2daa7d37
 md"
@@ -548,77 +619,6 @@ model {
 }
 ```
 """
-
-# ╔═╡ 5c358f7b-ddb0-4a35-b617-f0d3210e8ce6
-begin
-	using BayesianWorkflowTuringPlutoSupport: ForwardDiff, ReverseDiff
-	using BayesianWorkflowTuringPlutoSupport.ReverseDiff: TrackedArray
-	# the data of the model: the observations of each track and Stan's shark_index, one per track
-	function cre_model_data(data)
-		d = SharkData(data)
-		starts = findall(d.first)
-		stops = [starts[2:end] .- 1; length(d.first)]
-		all(k -> allequal(data.shark_index[starts[k]:stops[k]]), eachindex(starts)) ||
-			error("shark_index must be constant within a track")
-		(d = d, X = permutedims(data.covs), tracks = [a:b for (a, b) in zip(starts, stops)],
-			shark_index = data.shark_index[starts], Nsharks = data.Nsharks)
-	end
-	# the log likelihood of track k, given the 24 parameters shared by all tracks (the vector v, in the order
-	# below) and the two raw intercepts of the track's shark: randeff_tpm = mu_tpm + sigma_tpm * randeff_tpm_raw
-	function track_loglik(m, k, v, raw1, raw2)
-		mu, sigma, mixp, xangle, yangle = (v[1], v[2]), (v[3], v[4]), (v[5], v[6]), (v[7], v[8]), (v[9], v[10])
-		beta, initial_dist = reshape(view(v, 11:18), 2, 4), (v[19], v[20])
-		mu_tpm, sigma_tpm = (v[21], v[22]), (v[23], v[24])
-		e1 = Emission(mu[1], sigma[1], mixp[1], xangle[1], yangle[1])
-		e2 = Emission(mu[2], sigma[2], mixp[2], xangle[2], yangle[2])
-		re1, re2 = mu_tpm[1] + sigma_tpm[1] * raw1, mu_tpm[2] + sigma_tpm[2] * raw2
-		logtpm(t) = logtpm_logit(linpred(m.X, beta, 1, t, re1), linpred(m.X, beta, 2, t, re2))
-		hmm_loglik(m.d, e1, e2, log(initial_dist[1]), log(initial_dist[2]), logtpm, m.tracks[k])
-	end
-	cre_loglik(v, raw, m) = sum(k -> track_loglik(m, k, v, raw[1, m.shark_index[k]], raw[2, m.shark_index[k]]),
-		eachindex(m.tracks))
-	@model function shark_hmm_cre(m)
-		mu ~ filldist(truncated(Normal(0.15, 0.05); lower = 0), 2)
-		sigma ~ filldist(truncated(TDist(3); lower = 0), 2)
-		mixp ~ filldist(Beta(10, 1), 2)
-		xangle ~ filldist(Normal(0, 1), 2)
-		yangle ~ filldist(Normal(0, 0.5), 2)
-		beta ~ filldist(Normal(0, 1), 2, 4)
-		initial_dist ~ Dirichlet(2, 1)
-		mu_tpm ~ filldist(Normal(-2, 1), 2)
-		sigma_tpm ~ filldist(truncated(Normal(0.2, 0.5); lower = 0), 2)
-		randeff_tpm_raw ~ filldist(Normal(0, 1), 2, m.Nsharks)
-		v = foldl(vcat, (mu, sigma, mixp, xangle, yangle, vec(beta), initial_dist, mu_tpm, sigma_tpm))
-		@addlogprob! cre_loglik(v, randeff_tpm_raw, m)
-	end
-
-	# The gradient of cre_loglik, track by track: ForwardDiff on the 26 numbers the log likelihood of
-	# a track depends on, in one pass
-	function cre_loglik_grad(v, raw, m)
-		gv, graw = zeros(length(v)), zeros(size(raw))
-		z = [v; 0.0; 0.0]
-		res = ForwardDiff.DiffResults.GradientResult(similar(z))
-		for k in eachindex(m.tracks)
-			j = m.shark_index[k]
-			z[25], z[26] = raw[1, j], raw[2, j]
-			g(zz) = track_loglik(m, k, view(zz, 1:24), zz[25], zz[26])
-			ForwardDiff.gradient!(res, g, z, ForwardDiff.GradientConfig(g, z, ForwardDiff.Chunk{26}()))
-			gk = ForwardDiff.DiffResults.gradient(res)
-			gv .+= view(gk, 1:24)
-			graw[1, j] += gk[25]
-			graw[2, j] += gk[26]
-		end
-		gv, graw
-	end
-	cre_loglik(v::TrackedArray, raw::TrackedArray, m) = ReverseDiff.track(cre_loglik, v, raw, m)
-	BayesianWorkflowTuringPlutoSupport.ReverseDiff.@grad function cre_loglik(v, raw, m)
-		# read the current values in both passes: a compiled tape is used for every draw
-		vals() = ReverseDiff.value.((v, raw))
-		back(Δ) = (map(g -> Δ * g, cre_loglik_grad(vals()..., m))..., nothing)
-		cre_loglik(vals()..., m), back
-	end
-end;
-
 
 # ╔═╡ c2d52b41-12cb-457d-b06f-917b6175c20d
 begin
