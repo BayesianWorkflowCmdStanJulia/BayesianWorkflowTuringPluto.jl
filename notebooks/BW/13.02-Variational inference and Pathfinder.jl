@@ -10,6 +10,18 @@ using Pkg
 # ╔═╡ 91185f44-69f1-5d66-b944-de659b11d54d
 Pkg.activate(expanduser("~/.julia/dev/BayesianWorkflowTuringPluto"))
 
+# ╔═╡ 6d2a4d71-d10c-5790-af2f-ba2a818c5cca
+begin
+	# Graphics related packages
+	using CairoMakie
+
+	# Optimization (L-BFGS) for the variational approximations
+	using Optim
+
+	# Support functions, Bayesian Workflow data and Turing.jl
+	using BayesianWorkflowTuringPlutoSupport
+end
+
 # ╔═╡ 1cc33bb2-b8d7-59c6-9e5b-6bfcd104d89d
 md" ## Chapter 13.2 - Approximate algorithms: variational inference and Pathfinder."
 
@@ -70,6 +82,64 @@ begin
 	end
 	m_bio = bioassay_model(bioassay_data.x, bioassay_data.N, bioassay_data.y)
 end;
+
+
+# ╔═╡ 36578be7-ce5e-57c6-a939-16671de09757
+begin
+	import BayesianWorkflowTuringPlutoSupport.ForwardDiff
+	# the log density that Turing samples, on the unconstrained scale with the log Jacobian, as Stan's lp__
+	unconstrained(model) = (DP = Turing.DynamicPPL;
+		DP.LogDensityFunction(model, DP.getlogjoint_internal, DP.LinkAll(); adtype = AutoForwardDiff()))
+	logdensity(ℓ, q) = Turing.DynamicPPL.LogDensityProblems.logdensity(ℓ, q)
+	# All parameters of the models in this notebook are unconstrained, so the draws need no transformation.
+	# ADVI: log_p__ is the log density of each draw, log_g__ that of the approximation, as CmdStan's `Variational`
+	function advi(model, names; family = q_meanfield_gaussian, iterations = 5000, draws = 4000, rng)
+		q = vi(rng, model, family, iterations; show_progress = false).q
+		ℓ, X = unconstrained(model), rand(rng, q, draws)
+		df = DataFrame(permutedims(X), names)
+		df.log_p__ = [logdensity(ℓ, x) for x in eachcol(X)]
+		df.log_g__ = [logpdf(q, x) for x in eachcol(X)]
+		df
+	end
+	# Single-path Pathfinder with exact Hessians, from the starting point `init`
+	function pathfinder(model, names; init, draws = 1000, n_elbo = 200, rng)
+		ℓ = unconstrained(model)
+		f(x) = -logdensity(ℓ, x)
+		res = optimize(f, (G, x) -> ForwardDiff.gradient!(G, f, x), collect(Float64, init), LBFGS(),
+			Optim.Options(store_trace = true, extended_trace = true))
+		best, best_elbo = nothing, -Inf
+		for tr in Optim.trace(res)
+			x = tr.metadata["x"]
+			H = Symmetric(ForwardDiff.hessian(f, x))
+			(all(isfinite, H) && isposdef(H)) || continue
+			q = MvNormal(x, Symmetric(inv(H)))
+			Z = rand(rng, q, n_elbo)
+			elbo = mean(-f(z) for z in eachcol(Z)) - mean(logpdf(q, Z))
+			if isfinite(elbo) && elbo > best_elbo
+				best, best_elbo = q, elbo
+			end
+		end
+		X = rand(rng, best, draws)
+		df = DataFrame(permutedims(X), names)
+		df.lp__ = [logdensity(ℓ, x) for x in eachcol(X)]
+		df.lp_approx__ = logpdf(best, X)
+		df
+	end
+	chn_bio = turing_sample(m_bio; ndraws = 4000, rng = Xoshiro(1))
+	nuts = posterior_df(chn_bio)
+	mf = advi(m_bio, ["alpha", "beta"]; family = q_meanfield_gaussian, rng = Xoshiro(1))
+	fr = advi(m_bio, ["alpha", "beta"]; family = q_fullrank_gaussian, rng = Xoshiro(1))
+	# 4 paths from random starting points in (-2, 2), as Stan's default, 1000 draws each
+	pf = let rng = Xoshiro(1)
+		reduce(vcat, [pathfinder(m_bio, ["alpha", "beta"]; init = 4 .* rand(rng, 2) .- 2, rng) for _ in 1:4])
+	end
+	k_of(lr) = importance_weights(lr)[2]
+	DataFrame(method = ["NUTS", "ADVI mean-field", "ADVI full-rank", "Pathfinder (4 paths, no resampling)"],
+		mean_beta = [mean(nuts.beta), mean(mf.beta), mean(fr.beta), mean(pf.beta)],
+		sd_beta = [std(nuts.beta), std(mf.beta), std(fr.beta), std(pf.beta)],
+		cor_alpha_beta = [cor(nuts.alpha, nuts.beta), cor(mf.alpha, mf.beta), cor(fr.alpha, fr.beta), cor(pf.alpha, pf.beta)],
+		pareto_k = [missing, k_of(mf.log_p__ .- mf.log_g__), k_of(fr.log_p__ .- fr.log_g__), k_of(pf.lp__ .- pf.lp_approx__)])
+end
 
 
 # ╔═╡ 0844d1e5-844d-59d6-8fc5-17ddf33f577b
@@ -342,77 +412,6 @@ md" ###### Elapsed times in seconds: `turing_s` is the Turing run (4 chains one 
 if compare_stan
 	stan_timing = DataFrame([res_bio.timing, res_t4.timing, res_pois.timing])
 end
-
-# ╔═╡ 6d2a4d71-d10c-5790-af2f-ba2a818c5cca
-begin
-	# Graphics related packages
-	using CairoMakie
-
-	# Optimization (L-BFGS) for the variational approximations
-	using Optim
-
-	# Support functions, Bayesian Workflow data and Turing.jl
-	using BayesianWorkflowTuringPlutoSupport
-end
-
-# ╔═╡ 36578be7-ce5e-57c6-a939-16671de09757
-begin
-	using Optim
-	import BayesianWorkflowTuringPlutoSupport.ForwardDiff
-	# the log density that Turing samples, on the unconstrained scale with the log Jacobian, as Stan's lp__
-	unconstrained(model) = (DP = Turing.DynamicPPL;
-		DP.LogDensityFunction(model, DP.getlogjoint_internal, DP.LinkAll(); adtype = AutoForwardDiff()))
-	logdensity(ℓ, q) = Turing.DynamicPPL.LogDensityProblems.logdensity(ℓ, q)
-	# All parameters of the models in this notebook are unconstrained, so the draws need no transformation.
-	# ADVI: log_p__ is the log density of each draw, log_g__ that of the approximation, as CmdStan's `Variational`
-	function advi(model, names; family = q_meanfield_gaussian, iterations = 5000, draws = 4000, rng)
-		q = vi(rng, model, family, iterations; show_progress = false).q
-		ℓ, X = unconstrained(model), rand(rng, q, draws)
-		df = DataFrame(permutedims(X), names)
-		df.log_p__ = [logdensity(ℓ, x) for x in eachcol(X)]
-		df.log_g__ = [logpdf(q, x) for x in eachcol(X)]
-		df
-	end
-	# Single-path Pathfinder with exact Hessians, from the starting point `init`
-	function pathfinder(model, names; init, draws = 1000, n_elbo = 200, rng)
-		ℓ = unconstrained(model)
-		f(x) = -logdensity(ℓ, x)
-		res = optimize(f, (G, x) -> ForwardDiff.gradient!(G, f, x), collect(Float64, init), LBFGS(),
-			Optim.Options(store_trace = true, extended_trace = true))
-		best, best_elbo = nothing, -Inf
-		for tr in Optim.trace(res)
-			x = tr.metadata["x"]
-			H = Symmetric(ForwardDiff.hessian(f, x))
-			(all(isfinite, H) && isposdef(H)) || continue
-			q = MvNormal(x, Symmetric(inv(H)))
-			Z = rand(rng, q, n_elbo)
-			elbo = mean(-f(z) for z in eachcol(Z)) - mean(logpdf(q, Z))
-			if isfinite(elbo) && elbo > best_elbo
-				best, best_elbo = q, elbo
-			end
-		end
-		X = rand(rng, best, draws)
-		df = DataFrame(permutedims(X), names)
-		df.lp__ = [logdensity(ℓ, x) for x in eachcol(X)]
-		df.lp_approx__ = logpdf(best, X)
-		df
-	end
-	chn_bio = turing_sample(m_bio; ndraws = 4000, rng = Xoshiro(1))
-	nuts = posterior_df(chn_bio)
-	mf = advi(m_bio, ["alpha", "beta"]; family = q_meanfield_gaussian, rng = Xoshiro(1))
-	fr = advi(m_bio, ["alpha", "beta"]; family = q_fullrank_gaussian, rng = Xoshiro(1))
-	# 4 paths from random starting points in (-2, 2), as Stan's default, 1000 draws each
-	pf = let rng = Xoshiro(1)
-		reduce(vcat, [pathfinder(m_bio, ["alpha", "beta"]; init = 4 .* rand(rng, 2) .- 2, rng) for _ in 1:4])
-	end
-	k_of(lr) = importance_weights(lr)[2]
-	DataFrame(method = ["NUTS", "ADVI mean-field", "ADVI full-rank", "Pathfinder (4 paths, no resampling)"],
-		mean_beta = [mean(nuts.beta), mean(mf.beta), mean(fr.beta), mean(pf.beta)],
-		sd_beta = [std(nuts.beta), std(mf.beta), std(fr.beta), std(pf.beta)],
-		cor_alpha_beta = [cor(nuts.alpha, nuts.beta), cor(mf.alpha, mf.beta), cor(fr.alpha, fr.beta), cor(pf.alpha, pf.beta)],
-		pareto_k = [missing, k_of(mf.log_p__ .- mf.log_g__), k_of(fr.log_p__ .- fr.log_g__), k_of(pf.lp__ .- pf.lp_approx__)])
-end
-
 
 # ╔═╡ Cell order:
 # ╠═9538e447-db1b-50d9-9ba6-88523c1857b4

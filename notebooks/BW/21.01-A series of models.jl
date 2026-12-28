@@ -76,6 +76,55 @@ md"
 "
 
 
+# ╔═╡ af783b7d-5084-44b0-9eef-802b16b13050
+# the dogs data and models of chapter 21
+begin
+	# The data of the Stan programs and their transformed data: the numbers of previous
+	# shocks (prev_shock) and avoidances (prev_avoid) before each trial, time centered
+	# at tbar = 13.5, and the outcomes of trials 2..T_obs (those in the likelihood).
+	struct DogsData
+		J::Int
+		T::Int
+		T_obs::Int
+		y::Matrix{Int}                # J × T, 1 = shock
+		Y::Matrix{Float64}            # J × (T_obs - 1): y[:, 2:T_obs]
+		PS::Matrix{Float64}           # J × T, prev_shock
+		PA::Matrix{Float64}           # J × T, prev_avoid
+		tc::Vector{Float64}           # t - tbar, t = 1..T
+	end
+	function DogsData(y::AbstractMatrix{<:Integer}, T_obs::Integer = size(y, 2))
+		J, T = size(y)
+		PS, PA = zeros(J, T), zeros(J, T)
+		for t in 2:T
+			PS[:, t] = PS[:, t - 1] .+ y[:, t - 1]
+			PA[:, t] = PA[:, t - 1] .+ 1 .- y[:, t - 1]
+		end
+		DogsData(J, T, T_obs, Matrix{Int}(y), Float64.(y[:, 2:T_obs]), PS, PA, collect((1:T) .- 13.5))
+	end
+	DogsData(data::NamedTuple) = DogsData(data.y, data.T_obs)
+	# the trials in the likelihood
+	obs_trials(d::DogsData) = 2:d.T_obs
+	# sums of Bernoulli log probabilities: bernoulli_logit_sum and bernoulli_log_sum of the support package
+	# Stan's student_t(3, 0, 2.5) priors, for means and for scales
+	t3_prior = LocationScale(0.0, 2.5, TDist(3))
+	half_t3_prior = truncated(t3_prior; lower = 0)
+	nuts_rd = NUTS(1000, 0.8; adtype = AutoReverseDiff(; compile = true))
+	# simulate the dogs of the logarithmic model trial by trial, given each dog's a and b
+	function simulate_dogs(a, b, T; rng)
+		y = zeros(Int, length(a), T)
+		for j in eachindex(a)
+			ps, pa = 0, 0
+			y[j, 1] = 1
+			for t in 2:T
+				ps += y[j, t - 1]
+				pa += 1 - y[j, t - 1]
+				y[j, t] = rand(rng) < a[j]^ps * b[j]^pa
+			end
+		end
+		y
+	end
+end;
+
 # ╔═╡ 1eeacadd-245f-4a3b-a09a-3f936b67dac3
 dogs = DogsData(dogs_data);
 
@@ -515,6 +564,87 @@ generated quantities {
 ###### The Turing translation: with ``L`` the Cholesky factor, `z * diag_pre_multiply(sigma, L)'` is written out per column. Sampled with ReverseDiff.
 """
 
+# ╔═╡ 7d14be75-a2df-43ef-b31c-fdd842548326
+begin
+	function m4_logit_ab(θ)
+		(; mu_logit_ab, sigma_logit_ab, L, z) = θ
+		logit_a = mu_logit_ab[1] .+ sigma_logit_ab[1] .* z[:, 1]
+		logit_b = mu_logit_ab[2] .+ sigma_logit_ab[2] .* (L[2, 1] .* z[:, 1] .+ L[2, 2] .* z[:, 2])
+		(logit_a, logit_b)
+	end
+	function m4_logp(d, θ, ts)
+		logit_a, logit_b = m4_logit_ab(θ)
+		(.-log1pexp.(.-logit_a)) .* d.PS[:, ts] .+ (.-log1pexp.(.-logit_b)) .* d.PA[:, ts]
+	end
+	@model function dogs_m4(d)
+		mu_logit_ab ~ filldist(t3_prior, 2)
+		sigma_logit_ab ~ filldist(half_t3_prior, 2)
+		L ~ LKJCholesky(2, 1)
+		z ~ filldist(Normal(0, 1), d.J, 2)
+		# y ~ bernoulli(p)
+		@addlogprob! bernoulli_log_sum(d.Y, m4_logp(d, (; mu_logit_ab, sigma_logit_ab, L = L.L, z), obs_trials(d)))
+	end
+	dogs_p(::typeof(dogs_m4), d, θ) = exp.(m4_logp(d, θ, 1:d.T))
+	function dogs_gq(::typeof(dogs_m4), d, θ)
+		logit_a, logit_b = m4_logit_ab(θ)
+		(rho_logit_ab = θ.L[2, 1], a = logistic.(logit_a), b = logistic.(logit_b),
+		 lprior = sum(x -> logpdf(t3_prior, x), θ.mu_logit_ab) + sum(x -> logpdf(t3_prior, x), θ.sigma_logit_ab) + log(1 / 2))
+	end
+	function dogs_yrep(::typeof(dogs_m4), d, θ, p, rng)
+		logit_a, logit_b = m4_logit_ab(θ)
+		simulate_dogs(logistic.(logit_a), logistic.(logit_b), d.T; rng)
+	end
+end;
+
+
+# ╔═╡ a9b32dc7-610c-44a2-ab24-9ec44ed7a133
+# the draws with Stan's generated quantities (in its own cell: it calls the model cells, which use the cell above)
+begin
+	# Stan's generated quantities, from one draw θ (a NamedTuple of the parameters): each model
+	# has a method of `dogs_p(model, d, θ)` (the J × T matrix of shock probabilities p) and of
+	# `dogs_gq(model, d, θ)` (a NamedTuple of the other quantities); y_rep is drawn from p, or
+	# trial by trial by `dogs_yrep` for the logarithmic models.
+	dogs_yrep(model, d, θ, p, rng) = (y = Int.(rand(rng, size(p)...) .< p); y[:, 1] .= 1; y)
+	# the draws with the generated quantities as columns named as in the Stan fit:
+	# those of `dogs_gq` and, with `trials = true`, p.j.t, log_lik.j.(t - 1) and y_rep.j.t
+	function dogs_post(chn, model, d; rng = Xoshiro(1), trials = true)
+		post = posterior_df(chn)
+		θs = draws_nt(chn)
+		J, T = d.J, d.T
+		for (k, v) in pairs(dogs_gq(model, d, first(θs)))
+			vals = [dogs_gq(model, d, θ)[k] for θ in θs]
+			if v isa Real
+				post[!, string(k)] = vals
+			else
+				for j in eachindex(v)
+					post[!, "$k.$j"] = [x[j] for x in vals]
+				end
+			end
+		end
+		trials || return post
+		P = Array{Float64}(undef, length(θs), J, T)
+		LL = Array{Float64}(undef, length(θs), J, T - 1)
+		YR = Array{Float64}(undef, length(θs), J, T)
+		for (s, θ) in enumerate(θs)
+			p = dogs_p(model, d, θ)
+			P[s, :, :] = p
+			LL[s, :, :] = d.y[:, 2:T] .* log.(p[:, 2:T]) .+ (1 .- d.y[:, 2:T]) .* log1p.(.-p[:, 2:T])
+			YR[s, :, :] = dogs_yrep(model, d, θ, p, rng)
+		end
+		for t in 1:T, j in 1:J
+			post[!, "p.$j.$t"] = P[:, j, t]
+		end
+		for t in 1:(T - 1), j in 1:J
+			post[!, "log_lik.$j.$t"] = LL[:, j, t]
+		end
+		for t in 1:T, j in 1:J
+			post[!, "y_rep.$j.$t"] = YR[:, j, t]
+		end
+		post
+	end
+end;
+
+
 # ╔═╡ f1bd7e86-edb1-47b7-80c9-d4654d1227f0
 md" ###### Sampling: the small models with ForwardDiff, the hierarchical ones with ReverseDiff (Stan's `seed = 1234` becomes `Xoshiro(1234)`)."
 
@@ -946,131 +1076,6 @@ if compare_stan
 	stan_timing = DataFrame([res_m0.timing, res_m0h.timing, res_m1.timing, res_m2.timing, res_m3.timing, res_m4.timing])
 end
 
-# ╔═╡ 7d14be75-a2df-43ef-b31c-fdd842548326
-begin
-	function m4_logit_ab(θ)
-		(; mu_logit_ab, sigma_logit_ab, L, z) = θ
-		logit_a = mu_logit_ab[1] .+ sigma_logit_ab[1] .* z[:, 1]
-		logit_b = mu_logit_ab[2] .+ sigma_logit_ab[2] .* (L[2, 1] .* z[:, 1] .+ L[2, 2] .* z[:, 2])
-		(logit_a, logit_b)
-	end
-	function m4_logp(d, θ, ts)
-		logit_a, logit_b = m4_logit_ab(θ)
-		(.-log1pexp.(.-logit_a)) .* d.PS[:, ts] .+ (.-log1pexp.(.-logit_b)) .* d.PA[:, ts]
-	end
-	@model function dogs_m4(d)
-		mu_logit_ab ~ filldist(t3_prior, 2)
-		sigma_logit_ab ~ filldist(half_t3_prior, 2)
-		L ~ LKJCholesky(2, 1)
-		z ~ filldist(Normal(0, 1), d.J, 2)
-		# y ~ bernoulli(p)
-		@addlogprob! bernoulli_log_sum(d.Y, m4_logp(d, (; mu_logit_ab, sigma_logit_ab, L = L.L, z), obs_trials(d)))
-	end
-	dogs_p(::typeof(dogs_m4), d, θ) = exp.(m4_logp(d, θ, 1:d.T))
-	function dogs_gq(::typeof(dogs_m4), d, θ)
-		logit_a, logit_b = m4_logit_ab(θ)
-		(rho_logit_ab = θ.L[2, 1], a = logistic.(logit_a), b = logistic.(logit_b),
-		 lprior = sum(x -> logpdf(t3_prior, x), θ.mu_logit_ab) + sum(x -> logpdf(t3_prior, x), θ.sigma_logit_ab) + log(1 / 2))
-	end
-	function dogs_yrep(::typeof(dogs_m4), d, θ, p, rng)
-		logit_a, logit_b = m4_logit_ab(θ)
-		simulate_dogs(logistic.(logit_a), logistic.(logit_b), d.T; rng)
-	end
-end;
-
-
-# ╔═╡ af783b7d-5084-44b0-9eef-802b16b13050
-# the dogs data and models of chapter 21
-begin
-	# The data of the Stan programs and their transformed data: the numbers of previous
-	# shocks (prev_shock) and avoidances (prev_avoid) before each trial, time centered
-	# at tbar = 13.5, and the outcomes of trials 2..T_obs (those in the likelihood).
-	struct DogsData
-		J::Int
-		T::Int
-		T_obs::Int
-		y::Matrix{Int}                # J × T, 1 = shock
-		Y::Matrix{Float64}            # J × (T_obs - 1): y[:, 2:T_obs]
-		PS::Matrix{Float64}           # J × T, prev_shock
-		PA::Matrix{Float64}           # J × T, prev_avoid
-		tc::Vector{Float64}           # t - tbar, t = 1..T
-	end
-	function DogsData(y::AbstractMatrix{<:Integer}, T_obs::Integer = size(y, 2))
-		J, T = size(y)
-		PS, PA = zeros(J, T), zeros(J, T)
-		for t in 2:T
-			PS[:, t] = PS[:, t - 1] .+ y[:, t - 1]
-			PA[:, t] = PA[:, t - 1] .+ 1 .- y[:, t - 1]
-		end
-		DogsData(J, T, T_obs, Matrix{Int}(y), Float64.(y[:, 2:T_obs]), PS, PA, collect((1:T) .- 13.5))
-	end
-	DogsData(data::NamedTuple) = DogsData(data.y, data.T_obs)
-	# the trials in the likelihood
-	obs_trials(d::DogsData) = 2:d.T_obs
-	# sums of Bernoulli log probabilities: bernoulli_logit_sum and bernoulli_log_sum of the support package
-	# Stan's student_t(3, 0, 2.5) priors, for means and for scales
-	t3_prior = LocationScale(0.0, 2.5, TDist(3))
-	half_t3_prior = truncated(t3_prior; lower = 0)
-	nuts_rd = NUTS(1000, 0.8; adtype = AutoReverseDiff(; compile = true))
-	# simulate the dogs of the logarithmic model trial by trial, given each dog's a and b
-	function simulate_dogs(a, b, T; rng)
-		y = zeros(Int, length(a), T)
-		for j in eachindex(a)
-			ps, pa = 0, 0
-			y[j, 1] = 1
-			for t in 2:T
-				ps += y[j, t - 1]
-				pa += 1 - y[j, t - 1]
-				y[j, t] = rand(rng) < a[j]^ps * b[j]^pa
-			end
-		end
-		y
-	end
-	# Stan's generated quantities, from one draw θ (a NamedTuple of the parameters): each model
-	# has a method of `dogs_p(model, d, θ)` (the J × T matrix of shock probabilities p) and of
-	# `dogs_gq(model, d, θ)` (a NamedTuple of the other quantities); y_rep is drawn from p, or
-	# trial by trial by `dogs_yrep` for the logarithmic models.
-	dogs_yrep(model, d, θ, p, rng) = (y = Int.(rand(rng, size(p)...) .< p); y[:, 1] .= 1; y)
-	# the draws with the generated quantities as columns named as in the Stan fit:
-	# those of `dogs_gq` and, with `trials = true`, p.j.t, log_lik.j.(t - 1) and y_rep.j.t
-	function dogs_post(chn, model, d; rng = Xoshiro(1), trials = true)
-		post = posterior_df(chn)
-		θs = draws_nt(chn)
-		J, T = d.J, d.T
-		for (k, v) in pairs(dogs_gq(model, d, first(θs)))
-			vals = [dogs_gq(model, d, θ)[k] for θ in θs]
-			if v isa Real
-				post[!, string(k)] = vals
-			else
-				for j in eachindex(v)
-					post[!, "$k.$j"] = [x[j] for x in vals]
-				end
-			end
-		end
-		trials || return post
-		P = Array{Float64}(undef, length(θs), J, T)
-		LL = Array{Float64}(undef, length(θs), J, T - 1)
-		YR = Array{Float64}(undef, length(θs), J, T)
-		for (s, θ) in enumerate(θs)
-			p = dogs_p(model, d, θ)
-			P[s, :, :] = p
-			LL[s, :, :] = d.y[:, 2:T] .* log.(p[:, 2:T]) .+ (1 .- d.y[:, 2:T]) .* log1p.(.-p[:, 2:T])
-			YR[s, :, :] = dogs_yrep(model, d, θ, p, rng)
-		end
-		for t in 1:T, j in 1:J
-			post[!, "p.$j.$t"] = P[:, j, t]
-		end
-		for t in 1:(T - 1), j in 1:J
-			post[!, "log_lik.$j.$t"] = LL[:, j, t]
-		end
-		for t in 1:T, j in 1:J
-			post[!, "y_rep.$j.$t"] = YR[:, j, t]
-		end
-		post
-	end
-end;
-
-
 # ╔═╡ Cell order:
 # ╠═470c081f-fe31-4d9f-9bc3-85e08e05c7c6
 # ╠═99fc4450-0412-4fd5-9ddf-1496532020e1
@@ -1083,6 +1088,7 @@ end;
 # ╠═52cc88df-6414-49f1-8bfb-36ca122cd952
 # ╟─9f681228-6a6d-4db6-9aae-4ba0fb8562ce
 # ╠═af783b7d-5084-44b0-9eef-802b16b13050
+# ╠═a9b32dc7-610c-44a2-ab24-9ec44ed7a133
 # ╠═1eeacadd-245f-4a3b-a09a-3f936b67dac3
 # ╟─3bc65e7a-08d6-49aa-9dd6-f1e876242de9
 # ╠═38494094-1c14-4c39-95b6-f228d320064f

@@ -63,6 +63,9 @@ begin
 end;
 
 
+# ╔═╡ 37901711-467e-470a-afec-c3cd11c1bfd6
+using Optim
+
 # ╔═╡ ac46ac9d-a873-416b-b39d-4ad0901af1a7
 md" ## Chapter 11.8 - Fitting statistical models: exercises 11.3, 11.4, 11.6 and 11.7."
 
@@ -302,6 +305,34 @@ The CmdStan notebook compares MCMC with Pathfinder, a fast approximate method of
 "
 
 
+# ╔═╡ 3395c290-dfbb-45cb-a21a-2cda322e7173
+begin
+	function gp_laplace(a; ndraws = 4000, rng = Xoshiro(114), h = 1e-5)
+		ℓ, J = unconstrained(gp_model(a)), length(a.ages)
+		grad(q) = copy(logdensity_and_gradient(ℓ, q)[2])
+		res = optimize(q -> -logdensity(ℓ, q), (G, q) -> (G .= .-grad(q)), zeros(4 + 2J), LBFGS(),
+			Optim.Options(iterations = 10_000))
+		q̂ = Optim.minimizer(res)
+		H = reduce(hcat, map(eachindex(q̂)) do i
+			e = [j == i ? h : 0.0 for j in eachindex(q̂)]
+			(grad(q̂ .+ e) .- grad(q̂ .- e)) ./ 2h
+		end)
+		Q = rand(rng, MvNormal(q̂, Symmetric(inv(-(H + H') / 2))), ndraws)
+		Q[3:4, :] .= exp.(Q[3:4, :])
+		cols = ["mu.1"; "mu.2"; "rho"; "alpha"; ["z.$j.$s" for s in 1:2 for j in 1:J]]
+		(post = DataFrame(permutedims(Q), cols), converged = Optim.converged(res))
+	end
+	t_mcmc = @elapsed chn_gp1 = turing_sample(m_gp1; sampler = gp_sampler, rng = Xoshiro(114))
+	t_la = @elapsed la_gp1 = gp_laplace(agg1)
+	pm = gp_gq!(posterior_df(chn_gp1), agg1)
+	pl = gp_gq!(la_gp1.post, agg1)
+	(seconds_mcmc = t_mcmc, seconds_laplace = t_la, laplace_converged = la_gp1.converged,
+	 rho_mcmc = median(pm.rho), rho_laplace = median(pl.rho),
+	 max_abs_diff_median_p = maximum(abs(median(pm[:, c]) - median(pl[:, c])) for c in names(pm, r"^p\.")),
+	 rhat_max = maximum(rhat(draws_matrix(chn_gp1, v)) for v in ["mu.1", "mu.2", "rho", "alpha"]))
+end
+
+
 # ╔═╡ b771a883-090b-448d-97be-cabc3e1db71b
 md"
 The Laplace approximation is fast (a few seconds against several minutes), but here it fails badly: at the mode of the joint density of ``z`` and the hyperparameters the Gaussian process follows the noise of the single-year shares, with a length scale ``\rho`` of about 0.12 (decades) against a posterior median of 2.3 from MCMC, and shares that differ by up to 0.45 from the MCMC medians. Pathfinder in the CmdStan notebook also underestimates ``\rho``, but much less (its shares are within 0.07): it builds its normal approximations along the optimization path and picks the best one, instead of using the mode. The mode of a hierarchical posterior is not representative of it; here MCMC is needed.
@@ -497,38 +528,6 @@ md"
 if compare_stan
 	stan_timing = DataFrame([res_gp5.timing, res_gp1.timing])
 end
-
-# ╔═╡ 37901711-467e-470a-afec-c3cd11c1bfd6
-import Optim
-
-# ╔═╡ 3395c290-dfbb-45cb-a21a-2cda322e7173
-begin
-	using Optim
-	function gp_laplace(a; ndraws = 4000, rng = Xoshiro(114), h = 1e-5)
-		ℓ, J = unconstrained(gp_model(a)), length(a.ages)
-		grad(q) = copy(logdensity_and_gradient(ℓ, q)[2])
-		res = optimize(q -> -logdensity(ℓ, q), (G, q) -> (G .= .-grad(q)), zeros(4 + 2J), LBFGS(),
-			Optim.Options(iterations = 10_000))
-		q̂ = Optim.minimizer(res)
-		H = reduce(hcat, map(eachindex(q̂)) do i
-			e = [j == i ? h : 0.0 for j in eachindex(q̂)]
-			(grad(q̂ .+ e) .- grad(q̂ .- e)) ./ 2h
-		end)
-		Q = rand(rng, MvNormal(q̂, Symmetric(inv(-(H + H') / 2))), ndraws)
-		Q[3:4, :] .= exp.(Q[3:4, :])
-		cols = ["mu.1"; "mu.2"; "rho"; "alpha"; ["z.$j.$s" for s in 1:2 for j in 1:J]]
-		(post = DataFrame(permutedims(Q), cols), converged = Optim.converged(res))
-	end
-	t_mcmc = @elapsed chn_gp1 = turing_sample(m_gp1; sampler = gp_sampler, rng = Xoshiro(114))
-	t_la = @elapsed la_gp1 = gp_laplace(agg1)
-	pm = gp_gq!(posterior_df(chn_gp1), agg1)
-	pl = gp_gq!(la_gp1.post, agg1)
-	(seconds_mcmc = t_mcmc, seconds_laplace = t_la, laplace_converged = la_gp1.converged,
-	 rho_mcmc = median(pm.rho), rho_laplace = median(pl.rho),
-	 max_abs_diff_median_p = maximum(abs(median(pm[:, c]) - median(pl[:, c])) for c in names(pm, r"^p\.")),
-	 rhat_max = maximum(rhat(draws_matrix(chn_gp1, v)) for v in ["mu.1", "mu.2", "rho", "alpha"]))
-end
-
 
 # ╔═╡ Cell order:
 # ╠═7b926547-f724-4e3f-9445-68eb6348b80a
