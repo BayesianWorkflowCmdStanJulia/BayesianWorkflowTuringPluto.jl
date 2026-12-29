@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v1.1.0
+# v1.1.2
 
 using Markdown
 using InteractiveUtils
@@ -86,7 +86,6 @@ end;
 
 # ╔═╡ 36578be7-ce5e-57c6-a939-16671de09757
 begin
-	using Optim
 	import BayesianWorkflowTuringPlutoSupport.ForwardDiff
 	# the log density that Turing samples, on the unconstrained scale with the log Jacobian, as Stan's lp__
 	unconstrained(model) = (DP = Turing.DynamicPPL;

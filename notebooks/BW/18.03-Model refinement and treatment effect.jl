@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v1.1.0
+# v1.1.2
 
 using Markdown
 using InteractiveUtils
@@ -16,6 +16,51 @@ begin
 	# Support functions, Bayesian Workflow data and Turing.jl
 	using BayesianWorkflowTuringPlutoSupport
 end
+
+# ╔═╡ 29587844-e02f-453b-b11d-937e4d2f6e89
+begin
+	using Distributions: loggamma
+	lchoose(n, k) = loggamma(n + 1) - loggamma(k + 1) - loggamma(n - k + 1)
+	# Stan's beta_binomial_lpmf(k | n, a, b)
+	beta_binomial_lpmf(k, n, a, b) = lchoose(n, k) +
+		loggamma(k + a) + loggamma(n - k + b) - loggamma(n + a + b) - loggamma(a) - loggamma(b) + loggamma(a + b)
+
+	# the pointwise log likelihood (Stan's log_lik); scale is sigma (family 1) or phi (family 3)
+	function log_lik_terms(d, eta, scale)
+		if d.family == 1
+			logpdf.(Normal.(eta, scale), d.y_real)
+		elseif d.family == 2
+			d.y .* eta .- d.trials .* log1pexp.(eta) .+ lchoose.(d.trials, d.y)      # binomial_logit_lpmf
+		else
+			beta_binomial_lpmf.(d.y, d.trials, logistic.(eta) .* scale, logistic.(.-eta) .* scale)
+		end
+	end
+	t3(s) = LocationScale(0.0, s, TDist(3))
+	sd_prior(d) = d.prior_sd_family == 1 ? Cauchy(d.prior_sd_loc, d.prior_sd_scale) :
+		d.prior_sd_family == 2 ? Normal(0, d.prior_sd_scale) : t3(d.prior_sd_scale)
+
+	@model function cannabis_use(d)
+		Intercept ~ Normal(d.prior_int_mean, d.prior_int_sd)
+		b ~ filldist(Normal(0, d.prior_b_sd), d.P)
+		scale = nothing
+		if d.family == 1
+			sigma ~ filldist(truncated(t3(d.prior_sigma_scale); lower = 0), 1)
+			scale = sigma[1]
+		elseif d.family == 3
+			phi ~ filldist(Gamma(0.01, 100), 1)                 # Stan's gamma(0.01, 0.01): rate 0.01
+			scale = phi[1]
+		end
+		eta = Intercept .+ (d.X .- mean(d.X; dims = 1)) * b     # centered predictors
+		if d.varying == 1
+			sd_id ~ filldist(truncated(sd_prior(d); lower = 0), 1)
+			z ~ filldist(Normal(0, 1), d.J)
+			eta = eta .+ sd_id[1] .* z[d.id]
+		end
+		@addlogprob! dot(d.w, log_lik_terms(d, eta, scale))
+	end
+	cu_nuts(warmup) = NUTS(warmup, 0.8; adtype = AutoReverseDiff(; compile = true))
+end;
+
 
 # ╔═╡ d3462bce-08df-40de-9ba9-5a5b6ddc4463
 md" ## Chapter 18.3 - Predictive model checking and comparison, a clinical trial: model refinement and inference for the treatment effect."
@@ -128,51 +173,6 @@ generated quantities {
 }
 ```
 """
-
-
-# ╔═╡ 29587844-e02f-453b-b11d-937e4d2f6e89
-begin
-	using Distributions: loggamma
-	lchoose(n, k) = loggamma(n + 1) - loggamma(k + 1) - loggamma(n - k + 1)
-	# Stan's beta_binomial_lpmf(k | n, a, b)
-	beta_binomial_lpmf(k, n, a, b) = lchoose(n, k) +
-		loggamma(k + a) + loggamma(n - k + b) - loggamma(n + a + b) - loggamma(a) - loggamma(b) + loggamma(a + b)
-
-	# the pointwise log likelihood (Stan's log_lik); scale is sigma (family 1) or phi (family 3)
-	function log_lik_terms(d, eta, scale)
-		if d.family == 1
-			logpdf.(Normal.(eta, scale), d.y_real)
-		elseif d.family == 2
-			d.y .* eta .- d.trials .* log1pexp.(eta) .+ lchoose.(d.trials, d.y)      # binomial_logit_lpmf
-		else
-			beta_binomial_lpmf.(d.y, d.trials, logistic.(eta) .* scale, logistic.(.-eta) .* scale)
-		end
-	end
-	t3(s) = LocationScale(0.0, s, TDist(3))
-	sd_prior(d) = d.prior_sd_family == 1 ? Cauchy(d.prior_sd_loc, d.prior_sd_scale) :
-		d.prior_sd_family == 2 ? Normal(0, d.prior_sd_scale) : t3(d.prior_sd_scale)
-
-	@model function cannabis_use(d)
-		Intercept ~ Normal(d.prior_int_mean, d.prior_int_sd)
-		b ~ filldist(Normal(0, d.prior_b_sd), d.P)
-		scale = nothing
-		if d.family == 1
-			sigma ~ filldist(truncated(t3(d.prior_sigma_scale); lower = 0), 1)
-			scale = sigma[1]
-		elseif d.family == 3
-			phi ~ filldist(Gamma(0.01, 100), 1)                 # Stan's gamma(0.01, 0.01): rate 0.01
-			scale = phi[1]
-		end
-		eta = Intercept .+ (d.X .- mean(d.X; dims = 1)) * b     # centered predictors
-		if d.varying == 1
-			sd_id ~ filldist(truncated(sd_prior(d); lower = 0), 1)
-			z ~ filldist(Normal(0, 1), d.J)
-			eta = eta .+ sd_id[1] .* z[d.id]
-		end
-		@addlogprob! dot(d.w, log_lik_terms(d, eta, scale))
-	end
-	cu_nuts(warmup) = NUTS(warmup, 0.8; adtype = AutoReverseDiff(; compile = true))
-end;
 
 
 # ╔═╡ 1d082505-8232-42af-8cbf-374e7b21ace9

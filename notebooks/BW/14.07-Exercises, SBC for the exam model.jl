@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v1.1.0
+# v1.1.2
 
 using Markdown
 using InteractiveUtils
@@ -18,6 +18,36 @@ begin
 	# Support functions, Bayesian Workflow data and Turing.jl
 	using BayesianWorkflowTuringPlutoSupport
 end
+
+# ╔═╡ eeba460b-c745-551d-81f2-0d1575045acd
+# the model-specific hand-written gradient of `irt_loglik`
+begin
+	using BayesianWorkflowTuringPlutoSupport: ReverseDiff
+	using BayesianWorkflowTuringPlutoSupport.ReverseDiff: TrackedArray
+	function irt_loglik_grad(α, β, γ, student, item, y)
+		gα, gβ, gγ = zeros(length(α)), zeros(length(β)), zeros(length(γ))
+		for n in eachindex(y)
+			j, k = student[n], item[n]
+			d = α[j] - β[k]
+			p = logistic(γ[k] * d)
+			g = y[n] == 1 ? 0.75 * p * (1 - p) / (0.25 + 0.75 * p) : -p      # d loglik / d η
+			gα[j] += g * γ[k]
+			gβ[k] -= g * γ[k]
+			gγ[k] += g * d
+		end
+		gα, gβ, gγ
+	end
+	irt_loglik(α::TrackedArray, β::TrackedArray, γ::TrackedArray, student, item, y) =
+		ReverseDiff.track(irt_loglik, α, β, γ, student, item, y)
+	BayesianWorkflowTuringPlutoSupport.ReverseDiff.@grad function irt_loglik(α, β, γ, student, item, y)
+		# read the current values in both passes: a compiled tape is used for every draw
+		vals() = ReverseDiff.value.((α, β, γ))
+		back(Δ) = (map(g -> Δ * g, irt_loglik_grad(vals()..., student, item, y))..., nothing, nothing, nothing)
+		irt_loglik(vals()..., student, item, y), back
+	end
+	irt_nuts(warmup) = NUTS(warmup, 0.8; adtype = AutoReverseDiff(; compile = true))
+end;
+
 
 # ╔═╡ 6b5c9c63-abcf-5580-b955-7a96bf800f88
 md" ## Chapter 14.4 - Simulation-based calibration checking: exercise 14.5, the exam model."
@@ -112,36 +142,6 @@ end;
 md"""
 The SBC runs 200 fits of this model, many of them to posteriors with funnels that need long NUTS trajectories, so the gradient should be cheap. ReverseDiff differentiates the loop over the 768 answers in `irt_loglik` operation by operation. The next cell gives it a rule for this function: the derivative of the log likelihood with respect to ``\alpha``, ``\beta`` and ``\gamma``, in one pass over the answers. The priors, the transformations and ``\alpha = \sigma_\alpha \alpha^{\text{raw}}`` etc. are still differentiated automatically, and the model does not change. The rule is checked against ForwardDiff (which does not use it) below, after the generator.
 """
-
-
-# ╔═╡ eeba460b-c745-551d-81f2-0d1575045acd
-# the model-specific hand-written gradient of `irt_loglik`
-begin
-	using BayesianWorkflowTuringPlutoSupport: ReverseDiff
-	using BayesianWorkflowTuringPlutoSupport.ReverseDiff: TrackedArray
-	function irt_loglik_grad(α, β, γ, student, item, y)
-		gα, gβ, gγ = zeros(length(α)), zeros(length(β)), zeros(length(γ))
-		for n in eachindex(y)
-			j, k = student[n], item[n]
-			d = α[j] - β[k]
-			p = logistic(γ[k] * d)
-			g = y[n] == 1 ? 0.75 * p * (1 - p) / (0.25 + 0.75 * p) : -p      # d loglik / d η
-			gα[j] += g * γ[k]
-			gβ[k] -= g * γ[k]
-			gγ[k] += g * d
-		end
-		gα, gβ, gγ
-	end
-	irt_loglik(α::TrackedArray, β::TrackedArray, γ::TrackedArray, student, item, y) =
-		ReverseDiff.track(irt_loglik, α, β, γ, student, item, y)
-	BayesianWorkflowTuringPlutoSupport.ReverseDiff.@grad function irt_loglik(α, β, γ, student, item, y)
-		# read the current values in both passes: a compiled tape is used for every draw
-		vals() = ReverseDiff.value.((α, β, γ))
-		back(Δ) = (map(g -> Δ * g, irt_loglik_grad(vals()..., student, item, y))..., nothing, nothing, nothing)
-		irt_loglik(vals()..., student, item, y), back
-	end
-	irt_nuts(warmup) = NUTS(warmup, 0.8; adtype = AutoReverseDiff(; compile = true))
-end;
 
 
 # ╔═╡ 30f0df42-90c5-5784-bd5a-abe08804aab6

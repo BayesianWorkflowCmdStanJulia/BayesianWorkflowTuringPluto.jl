@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v1.1.0
+# v1.1.2
 
 using Markdown
 using InteractiveUtils
@@ -18,6 +18,23 @@ begin
 	# Support functions, Bayesian Workflow data and Turing.jl
 	using BayesianWorkflowTuringPlutoSupport
 end
+
+# ╔═╡ 9994f49d-e59a-5af4-aeb0-0e1e3d89723d
+begin
+	using BayesianWorkflowTuringPlutoSupport.LinearAlgebra: I
+	using BayesianWorkflowTuringPlutoSupport.Turing.Distributions: Categorical
+	@model function combined(y, X)
+		mu ~ ordered(MvNormal(fill(3.0, 2), I))
+		beta ~ arraydist(Normal.(0, [2; ones(size(X, 2) - 1)]))
+		eta = X * beta
+		for n in eachindex(y)
+			theta = logistic(eta[n])
+			y[n] ~ MixtureModel([LogPoisson(mu[1]), LogPoisson(mu[2])], Categorical([theta, 1 - theta]; check_args = false))
+		end
+	end
+	combined(data::NamedTuple) = combined(data.y, data.X)
+end;
+
 
 # ╔═╡ c12cad69-d9bf-5eb0-af78-f7e75bbe8bf5
 md" ## Chapter 31.4 - Simulation-based calibration checking in model development workflow: putting it together."
@@ -65,23 +82,6 @@ model {
 }
 ```
 ###### The Turing translation: `ordered[2] mu` with two normal(3, 1) priors is `ordered(MvNormal(fill(3.0, 2), I))`, the normal density on ``\mu_1 < \mu_2``; as in Stan, the density is not renormalized (a constant). `target += log_mix(inv_logit(eta), ...)` per observation is a `MixtureModel`."""
-
-
-# ╔═╡ 9994f49d-e59a-5af4-aeb0-0e1e3d89723d
-begin
-	using BayesianWorkflowTuringPlutoSupport.LinearAlgebra: I
-	using BayesianWorkflowTuringPlutoSupport.Turing.Distributions: Categorical
-	@model function combined(y, X)
-		mu ~ ordered(MvNormal(fill(3.0, 2), I))
-		beta ~ arraydist(Normal.(0, [2; ones(size(X, 2) - 1)]))
-		eta = X * beta
-		for n in eachindex(y)
-			theta = logistic(eta[n])
-			y[n] ~ MixtureModel([LogPoisson(mu[1]), LogPoisson(mu[2])], Categorical([theta, 1 - theta]; check_args = false))
-		end
-	end
-	combined(data::NamedTuple) = combined(data.y, data.X)
-end;
 
 
 # ╔═╡ cb4d46cb-4870-541c-8ec2-1091c41c8cca

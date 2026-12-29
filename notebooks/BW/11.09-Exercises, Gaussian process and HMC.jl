@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v1.1.0
+# v1.1.2
 
 using Markdown
 using InteractiveUtils
@@ -18,6 +18,53 @@ begin
 	# Support functions, Bayesian Workflow data and Turing.jl
 	using BayesianWorkflowTuringPlutoSupport
 end
+
+# ╔═╡ b541128e-b981-407e-98be-37e728fc1bdc
+# Helper (for this model only): `gp_loglik` with its hand-written gradient, and the
+# rule that makes ReverseDiff (`AutoReverseDiff`) use it.
+begin
+	using BayesianWorkflowTuringPlutoSupport: ReverseDiff
+	using BayesianWorkflowTuringPlutoSupport.ReverseDiff: TrackedArray, TrackedReal
+	# the gradient of gp_loglik with respect to mu, rho, alpha and z
+	function gp_loglik_grad(mu, rho, alpha, z, x, n, y)
+		D2 = [(a - b)^2 for a in x, b in x]
+		E = alpha^2 .* exp.(-D2 ./ (2rho^2))
+		C = cholesky(Symmetric(E + 1e-8I); check = false)
+		issuccess(C) || return zero(mu), 0.0, 0.0, zero(z)
+		L = C.L
+		gF = y .- n .* logistic.(mu' .+ L * z)      # d loglik / d F
+		W = L' * gF
+		# d loglik / d L = gF zᵀ; with dL = L Φ(L⁻¹ dK L⁻ᵀ), d loglik = ⟨S, dK⟩ for
+		# S = L⁻ᵀ Φ(Lᵀ gF zᵀ) L⁻¹ (Φ: the lower triangle, diagonal halved)
+		P = Matrix(LowerTriangular(W * z'))
+		P[diagind(P)] ./= 2
+		S = (L' \ P) / L
+		vec(sum(gF; dims = 1)), sum(S .* E .* D2) / rho^3, 2 * sum(S .* E) / alpha, W
+	end
+	gp_loglik(mu::TrackedArray, rho::TrackedReal, alpha::TrackedReal, z::TrackedArray, x, n, y) =
+		ReverseDiff.track(gp_loglik, mu, rho, alpha, z, x, n, y)
+	BayesianWorkflowTuringPlutoSupport.ReverseDiff.@grad function gp_loglik(mu, rho, alpha, z, x, n, y)
+		# read the current values in both passes: a compiled tape is used for every draw
+		vals() = ReverseDiff.value.((mu, rho, alpha, z))
+		back(Δ) = (map(g -> Δ * g, gp_loglik_grad(vals()..., x, n, y))..., nothing, nothing, nothing)
+		gp_loglik(vals()..., x, n, y), back
+	end
+	gp_sampler = NUTS(1000, 0.8; adtype = AutoReverseDiff(; compile = true))
+	# for these small matrices one BLAS thread is fastest (several threads can be
+	# many times slower, in particular on a busy machine)
+	BLAS.set_num_threads(1)
+	# the log density that Turing samples, on the unconstrained scale (mu, log(rho), log(alpha), vec(z))
+	function unconstrained(model; adtype = AutoReverseDiff(; compile = true))
+		DP = Turing.DynamicPPL
+		DP.LogDensityFunction(model, DP.getlogjoint_internal, DP.link(DP.VarInfo(Xoshiro(1), model), model); adtype)
+	end
+	logdensity(ℓ, q) = Turing.DynamicPPL.LogDensityProblems.logdensity(ℓ, q)
+	logdensity_and_gradient(ℓ, q) = Turing.DynamicPPL.LogDensityProblems.logdensity_and_gradient(ℓ, q)
+end;
+
+
+# ╔═╡ 37901711-467e-470a-afec-c3cd11c1bfd6
+using Optim
 
 # ╔═╡ ac46ac9d-a873-416b-b39d-4ad0901af1a7
 md" ## Chapter 11.8 - Fitting statistical models: exercises 11.3, 11.4, 11.6 and 11.7."
@@ -152,50 +199,6 @@ The posterior of this model needs long trajectories: NUTS uses hundreds of leapf
 "
 
 
-# ╔═╡ b541128e-b981-407e-98be-37e728fc1bdc
-# Helper (for this model only): `gp_loglik` with its hand-written gradient, and the
-# rule that makes ReverseDiff (`AutoReverseDiff`) use it.
-begin
-	using BayesianWorkflowTuringPlutoSupport: ReverseDiff
-	using BayesianWorkflowTuringPlutoSupport.ReverseDiff: TrackedArray, TrackedReal
-	# the gradient of gp_loglik with respect to mu, rho, alpha and z
-	function gp_loglik_grad(mu, rho, alpha, z, x, n, y)
-		D2 = [(a - b)^2 for a in x, b in x]
-		E = alpha^2 .* exp.(-D2 ./ (2rho^2))
-		C = cholesky(Symmetric(E + 1e-8I); check = false)
-		issuccess(C) || return zero(mu), 0.0, 0.0, zero(z)
-		L = C.L
-		gF = y .- n .* logistic.(mu' .+ L * z)      # d loglik / d F
-		W = L' * gF
-		# d loglik / d L = gF zᵀ; with dL = L Φ(L⁻¹ dK L⁻ᵀ), d loglik = ⟨S, dK⟩ for
-		# S = L⁻ᵀ Φ(Lᵀ gF zᵀ) L⁻¹ (Φ: the lower triangle, diagonal halved)
-		P = Matrix(LowerTriangular(W * z'))
-		P[diagind(P)] ./= 2
-		S = (L' \ P) / L
-		vec(sum(gF; dims = 1)), sum(S .* E .* D2) / rho^3, 2 * sum(S .* E) / alpha, W
-	end
-	gp_loglik(mu::TrackedArray, rho::TrackedReal, alpha::TrackedReal, z::TrackedArray, x, n, y) =
-		ReverseDiff.track(gp_loglik, mu, rho, alpha, z, x, n, y)
-	BayesianWorkflowTuringPlutoSupport.ReverseDiff.@grad function gp_loglik(mu, rho, alpha, z, x, n, y)
-		# read the current values in both passes: a compiled tape is used for every draw
-		vals() = ReverseDiff.value.((mu, rho, alpha, z))
-		back(Δ) = (map(g -> Δ * g, gp_loglik_grad(vals()..., x, n, y))..., nothing, nothing, nothing)
-		gp_loglik(vals()..., x, n, y), back
-	end
-	gp_sampler = NUTS(1000, 0.8; adtype = AutoReverseDiff(; compile = true))
-	# for these small matrices one BLAS thread is fastest (several threads can be
-	# many times slower, in particular on a busy machine)
-	BLAS.set_num_threads(1)
-	# the log density that Turing samples, on the unconstrained scale (mu, log(rho), log(alpha), vec(z))
-	function unconstrained(model; adtype = AutoReverseDiff(; compile = true))
-		DP = Turing.DynamicPPL
-		DP.LogDensityFunction(model, DP.getlogjoint_internal, DP.link(DP.VarInfo(Xoshiro(1), model), model); adtype)
-	end
-	logdensity(ℓ, q) = Turing.DynamicPPL.LogDensityProblems.logdensity(ℓ, q)
-	logdensity_and_gradient(ℓ, q) = Turing.DynamicPPL.LogDensityProblems.logdensity_and_gradient(ℓ, q)
-end;
-
-
 # ╔═╡ f5a20911-efa0-40a3-97dd-1d8528d0525d
 md"
 (b) The log of the unnormalized posterior density in Julia, on Stan's unconstrained scale (``\log \rho``, ``\log \alpha``, including the log Jacobian):
@@ -302,12 +305,8 @@ The CmdStan notebook compares MCMC with Pathfinder, a fast approximate method of
 "
 
 
-# ╔═╡ 37901711-467e-470a-afec-c3cd11c1bfd6
-import Optim
-
 # ╔═╡ 3395c290-dfbb-45cb-a21a-2cda322e7173
 begin
-	using Optim
 	function gp_laplace(a; ndraws = 4000, rng = Xoshiro(114), h = 1e-5)
 		ℓ, J = unconstrained(gp_model(a)), length(a.ages)
 		grad(q) = copy(logdensity_and_gradient(ℓ, q)[2])
