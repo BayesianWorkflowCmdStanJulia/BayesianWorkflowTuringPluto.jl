@@ -14,7 +14,9 @@ Pkg.activate(expanduser("~/.julia/dev/BayesianWorkflowTuringPluto"))
 begin
 	using CairoMakie
 	# Support functions, Bayesian Workflow data and Turing.jl
-	using BayesianWorkflowTuringPlutoSupport
+	using BayesianWorkflow, Turing
+	using MCMCChains: Chains
+	using ReverseDiff: ReverseDiff
 end
 
 # ╔═╡ 80331b9d-76dd-4b79-ae8b-d68410464537
@@ -22,9 +24,8 @@ using MixedModels
 
 # ╔═╡ 95ae4263-c975-4dcc-83ca-9cde33dd4df2
 begin
-	using BayesianWorkflowTuringPlutoSupport.LinearAlgebra: I
-	using BayesianWorkflowTuringPlutoSupport: ReverseDiff
-	using BayesianWorkflowTuringPlutoSupport.ReverseDiff: TrackedArray, TrackedReal
+	using BayesianWorkflow.LinearAlgebra: I
+	using ReverseDiff: TrackedArray, TrackedReal
 	# the log likelihood: Stan's bernoulli_logit_glm(X, alpha, b) with alpha = a + a_respondent + a_item
 	function park_loglik(a, b, a_respondent, a_item, d)
 		eta = a .+ a_respondent[d.respondent] .+ a_item[d.item] .+ d.X * b
@@ -49,7 +50,7 @@ begin
 	end
 	park_loglik(a::TrackedReal, b::TrackedArray, a_respondent::TrackedArray, a_item::TrackedArray, d) =
 		ReverseDiff.track(park_loglik, a, b, a_respondent, a_item, d)
-	BayesianWorkflowTuringPlutoSupport.ReverseDiff.@grad function park_loglik(a, b, a_respondent, a_item, d)
+	ReverseDiff.@grad function park_loglik(a, b, a_respondent, a_item, d)
 		# read the current values in both passes: a compiled tape is used for every draw
 		vals() = ReverseDiff.value.((a, b, a_respondent, a_item))
 		back(Δ) = (map(g -> Δ * g, park_loglik_grad(vals()..., d))..., nothing)
@@ -58,7 +59,7 @@ begin
 	# the gradient of `sum_to_zero` is `sum_to_zero_adjoint`
 	stz(x) = sum_to_zero(x)
 	stz(x::TrackedArray) = ReverseDiff.track(stz, x)
-	BayesianWorkflowTuringPlutoSupport.ReverseDiff.@grad stz(x) =
+	ReverseDiff.@grad stz(x) =
 		sum_to_zero(ReverseDiff.value(x)), Δ -> (sum_to_zero_adjoint(Δ),)
 	nuts_park(warmup) = NUTS(warmup, 0.8; max_depth = 7, adtype = AutoReverseDiff(; compile = true))
 end;

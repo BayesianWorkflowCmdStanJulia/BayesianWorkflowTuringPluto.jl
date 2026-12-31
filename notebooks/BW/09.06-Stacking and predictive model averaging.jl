@@ -16,7 +16,8 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and Turing.jl
-	using BayesianWorkflowTuringPlutoSupport
+	using BayesianWorkflow, Turing
+	using MCMCChains: Chains
 end
 
 # ╔═╡ 8f3f2e8a-5027-4acb-ba69-9ff8fd66c34b

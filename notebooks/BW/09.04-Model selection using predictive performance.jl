@@ -16,7 +16,8 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and Turing.jl
-	using BayesianWorkflowTuringPlutoSupport
+	using BayesianWorkflow, Turing
+	using MCMCChains: Chains
 end
 
 # ╔═╡ 1c91c829-1f7d-429b-bb7a-32e867b657e9
@@ -413,7 +414,7 @@ generated quantities {
   }
 }
 ```
-###### The Turing translation: `poisson_log(eta)` is `LogPoisson(eta)`. The log densities of the negative binomial (Stan's `neg_binomial_2_log`) and of its zero-inflated version are written out in a small distribution type, `RoachCount`, so that each observation has a `~` statement and `pointwise_loglik` finds it. `neg_binomial_2_log_lpmf` comes with the support package; Stan's `log_inv_logit(x)` is `-log1pexp(-x)` and `log1m_inv_logit(x)` is `-log1pexp(x)`. As for the sleep models, only the parameters a model uses are included, with Stan's names (`phi.1`, `tau_s.1`, …)."""
+###### The Turing translation: `poisson_log(eta)` is `LogPoisson(eta)`. The log densities of the negative binomial (Stan's `neg_binomial_2_log`) and of its zero-inflated version are written out in a small distribution type, `RoachCount`, so that each observation has a `~` statement and `pointwise_loglik` finds it. `neg_binomial_2_log_lpmf` comes with BayesianWorkflow.jl; Stan's `log_inv_logit(x)` is `-log1pexp(-x)` and `log1m_inv_logit(x)` is `-log1pexp(x)`. As for the sleep models, only the parameters a model uses are included, with Stan's names (`phi.1`, `tau_s.1`, …)."""
 
 # ╔═╡ adf229f1-47ca-41d5-904f-74dd26dc0647
 begin

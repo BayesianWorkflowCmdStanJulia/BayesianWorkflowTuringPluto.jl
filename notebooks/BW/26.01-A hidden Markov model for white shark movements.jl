@@ -16,7 +16,8 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and Turing.jl
-	using BayesianWorkflowTuringPlutoSupport
+	using BayesianWorkflow, Turing
+	using MCMCChains: Chains
 end
 
 # ╔═╡ 53f9e28f-ee76-4674-af0b-6f57b0a95ec9
@@ -465,7 +466,7 @@ begin
 	# the draws with Stan's names, including the transformed parameters, the chain and the log density
 	mu_of(θ) = haskey(θ, :dmu) ? [θ.mu1, θ.mu1 + θ.dmu] : θ.mu
 	function hmm_draws(chn)
-		S = BayesianWorkflowTuringPlutoSupport
+		S = BayesianWorkflow
 		rows = [(; mu = mu_of(θ), θ.sigma, θ.mixp, θ.xangle, θ.yangle, tpm = permutedims(hcat(θ.tpm1, θ.tpm2)), θ.initial_dist,
 				shape = mu_of(θ) .^ 2 ./ θ.sigma .^ 2, rate = mu_of(θ) ./ θ.sigma .^ 2,
 				loc = atan.(θ.yangle, θ.xangle), kappa = hypot.(θ.xangle, θ.yangle)) for θ in draws_nt(chn)]

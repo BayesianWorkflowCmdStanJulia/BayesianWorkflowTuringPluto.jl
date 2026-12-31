@@ -19,7 +19,8 @@ begin
 	using Optim
 
 	# Support functions, Bayesian Workflow data and Turing.jl
-	using BayesianWorkflowTuringPlutoSupport
+	using BayesianWorkflow, Turing
+	using MCMCChains: Chains
 end
 
 # ╔═╡ a9601668-2062-51de-ad57-292b00cfeb80
@@ -35,7 +36,7 @@ notebook_layout()
 md"""
 Section 14.3 of the book has no code; this notebook illustrates its points: wide priors produce extreme simulated datasets (a logistic regression with normal(0, 100) priors) and a rejection step for them, SBC as a test that a model implementation matches its generator, and posterior SBC for the bioassay model, which can detect an approximate inference algorithm that is not coherent with Bayesian updating.
 
-The CmdStan notebook fits each simulated dataset with CmdStan through `sbc_run` of BayesianWorkflowCmdStanPlutoSupport. Here `turing_sbc_run` of the support package does the same with Turing.jl: it takes the same arguments as `sbc_run`, except that the `StanModel` is replaced by a function that builds the Turing model for a dataset, and it returns the same table. The simulated datasets of the prior SBC runs are the same as in the CmdStan notebook (same generators, same seeds). CmdStan's mean-field ADVI (`Variational()`) is replaced by Turing's (`vi` with `q_meanfield_gaussian`, as in the 13.02 notebook). The Stan programs are run once each, for one representative dataset, in the comparison section at the end of the notebook (set `BWP_STAN=true`).
+The CmdStan notebook fits each simulated dataset with CmdStan through `sbc_run`. Here `turing_sbc_run` of BayesianWorkflow.jl does the same with Turing.jl: it takes the same arguments as `sbc_run`, except that the `StanModel` is replaced by a function that builds the Turing model for a dataset, and it returns the same table. The simulated datasets of the prior SBC runs are the same as in the CmdStan notebook (same generators, same seeds). CmdStan's mean-field ADVI (`Variational()`) is replaced by Turing's (`vi` with `q_meanfield_gaussian`, as in the 13.02 notebook). The Stan programs are run once each, for one representative dataset, in the comparison section at the end of the notebook (set `BWP_STAN=true`).
 """
 
 

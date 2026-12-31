@@ -19,7 +19,8 @@ begin
 	using Optim
 
 	# Support functions, Bayesian Workflow data and Turing.jl
-	using BayesianWorkflowTuringPlutoSupport
+	using BayesianWorkflow, Turing
+	using MCMCChains: Chains
 end
 
 # ╔═╡ 065d6423-f584-540e-beb8-257729953847

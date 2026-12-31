@@ -19,7 +19,8 @@ begin
 	using Optim
 
 	# Support functions, Bayesian Workflow data and Turing.jl
-	using BayesianWorkflowTuringPlutoSupport
+	using BayesianWorkflow, Turing
+	using MCMCChains: Chains
 end
 
 # ╔═╡ 1cc33bb2-b8d7-59c6-9e5b-6bfcd104d89d
@@ -86,7 +87,7 @@ end;
 
 # ╔═╡ 36578be7-ce5e-57c6-a939-16671de09757
 begin
-	import BayesianWorkflowTuringPlutoSupport.ForwardDiff
+	using ForwardDiff: ForwardDiff
 	# the log density that Turing samples, on the unconstrained scale with the log Jacobian, as Stan's lp__
 	unconstrained(model) = (DP = Turing.DynamicPPL;
 		DP.LogDensityFunction(model, DP.getlogjoint_internal, DP.LinkAll(); adtype = AutoForwardDiff()))

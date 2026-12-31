@@ -16,15 +16,17 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and Turing.jl
-	using BayesianWorkflowTuringPlutoSupport
+	using BayesianWorkflow, Turing
+	using MCMCChains: Chains
+	using ReverseDiff: ReverseDiff
 end
 
 # ╔═╡ 87cf0952-0535-5f45-bf15-c6b2046ce631
 # The functions of gpbasisfun_functions.stan
 begin
 	const SF = Distributions.SpecialFunctions
-	using BayesianWorkflowTuringPlutoSupport: ForwardDiff, ReverseDiff
-	using BayesianWorkflowTuringPlutoSupport.ReverseDiff: TrackedArray, TrackedReal
+	using ForwardDiff: ForwardDiff
+	using ReverseDiff: TrackedArray, TrackedReal
 	# log(besselix(j, a)) = log(I_j(a)) - a and its derivative with respect to a. For large a
 	# besselix fails (AMOS error), and the asymptotic expansion of I_j is used.
 	function log_besselix_d(j, a::Float64)
@@ -54,7 +56,7 @@ begin
 	end
 	# its gradient rule: ds/dalpha = s / alpha and ds/drho = s / 2 * d log(besselix(j, a))/da * da/drho
 	diagSPD_periodic(alpha::TrackedReal, rho::TrackedReal, J) = ReverseDiff.track(diagSPD_periodic, alpha, rho, J)
-	BayesianWorkflowTuringPlutoSupport.ReverseDiff.@grad function diagSPD_periodic(alpha, rho, J)
+	ReverseDiff.@grad function diagSPD_periodic(alpha, rho, J)
 		# read the current values in both passes: a compiled tape is used for every draw
 		vals() = ReverseDiff.value.((alpha, rho))
 		function back(Δ)
@@ -216,7 +218,7 @@ begin
 	end
 	g3_loglik(w::TrackedArray, u::TrackedArray, beta_f3, beta_f4, beta_f5, sigma, m) =
 		ReverseDiff.track(g3_loglik, w, u, beta_f3, beta_f4, beta_f5, sigma, m)
-	BayesianWorkflowTuringPlutoSupport.ReverseDiff.@grad function g3_loglik(w, u, beta_f3, beta_f4, beta_f5, sigma, m)
+	ReverseDiff.@grad function g3_loglik(w, u, beta_f3, beta_f4, beta_f5, sigma, m)
 		args = (w, u, beta_f3, beta_f4, beta_f5, sigma)
 		vals() = ReverseDiff.value.(args)
 		# (model 4 has no day-of-year and floating-day effects: constants, without a gradient)
@@ -284,7 +286,7 @@ begin
 		(x = x̂, θ = constrained(ℓ, x̂), converged = Optim.converged(res), ℓ)
 	end
 	function gp_laplace(model; ndraws = 400, rng = Xoshiro(1), h = 1e-5)
-		S = BayesianWorkflowTuringPlutoSupport
+		S = BayesianWorkflow
 		(; x, θ, converged, ℓ) = gp_mode(model; rng)
 		grad(z) = copy(LDP.logdensity_and_gradient(ℓ, z)[2])
 		d = length(x)
