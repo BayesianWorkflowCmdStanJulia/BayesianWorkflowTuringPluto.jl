@@ -28,7 +28,7 @@ StatsModels = "3eaba693-59b7-5ba5-a881-562e759f1c8d"
 Turing = "fce5fe82-541a-59a6-adf8-730c64b5f9a0"
 
 [sources]
-BayesianWorkflow = {url = "https://github.com/BayesianWorkflowCmdStanJulia/BayesianWorkflow.jl.git", rev = "b6f8d9f22316c83d06edcd6ab6487e39528197a1"}
+BayesianWorkflow = {url = "https://github.com/BayesianWorkflowCmdStanJulia/BayesianWorkflow.jl.git", rev = "1b79ba59c6d50fca3552d2bef943d6084d98417d"}
 StatBookSuiteTools = {url = "https://github.com/StatisticalRethinkingJulia/StatBookSuiteTools.jl.git", rev = "4d238da2783490c2b3861f9743647c19937f5238"}
 
 [compat]
