@@ -2,6 +2,7 @@ name = "BayesianWorkflowTuringPluto"
 authors = ["Rob J Goedman"]
 
 [deps]
+StatBookSuiteTools = "3f033608-678c-4716-a706-e526136dd12c"
 AlgebraOfGraphics = "cbdf2221-f076-402e-a563-3d30da359d67"
 BayesianWorkflow = "bd9a4cb3-149d-48ee-ab9f-57a73e94e161"
 CSV = "336ed68f-0bac-5ca0-87d4-7b16caf5d00b"
@@ -26,9 +27,13 @@ StatsBase = "2913bbd2-ae8a-5f71-8c99-4fb6c76f3a91"
 StatsModels = "3eaba693-59b7-5ba5-a881-562e759f1c8d"
 Turing = "fce5fe82-541a-59a6-adf8-730c64b5f9a0"
 
+[sources]
+BayesianWorkflow = {url = "https://github.com/BayesianWorkflowCmdStanJulia/BayesianWorkflow.jl.git", rev = "b6f8d9f22316c83d06edcd6ab6487e39528197a1"}
+StatBookSuiteTools = {url = "https://github.com/StatisticalRethinkingJulia/StatBookSuiteTools.jl.git", rev = "4d238da2783490c2b3861f9743647c19937f5238"}
+
 [compat]
 AlgebraOfGraphics = "0.13"
-BayesianWorkflow = "0.2"
+BayesianWorkflow = "0.3"
 CairoMakie = "0.15"
 CategoricalArrays = "1.1"
 CSV = "1.3"
