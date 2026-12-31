@@ -16,11 +16,13 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and Turing.jl
-	using BayesianWorkflowTuringPlutoSupport
+	using BayesianWorkflow, Turing
+	using MCMCChains: Chains
+	using ForwardDiff: ForwardDiff
 
 	# L-BFGS for the initial values (in place of Stan's Pathfinder)
 	import Optim
-	const FD = BayesianWorkflowTuringPlutoSupport.ForwardDiff
+	const FD = ForwardDiff
 end
 
 
@@ -123,7 +125,7 @@ end;
 
 # ╔═╡ 7a73cc6f-c920-4fc5-9d54-db569b78e468
 md"
-Simulated data: ``k = 1``, ``m = 1``, the star at ``(0, 0)``, ``q_0 = (1, 0)``, ``p_0 = (0, 1)``, 40 observations at ``t = 0.1, ..., 4`` with ``\sigma = 0.01``. The CmdStan notebook simulates them with the Stan program below (Stan's `ode_rk45` and `normal_rng`); Stan's random numbers cannot be reproduced in Julia, so the simulated observations are read from the support package (the CmdStan notebook checks that they are the ones Stan generates with seed 123). The Julia cell below the program computes the exact motion and compares it with the observations.
+Simulated data: ``k = 1``, ``m = 1``, the star at ``(0, 0)``, ``q_0 = (1, 0)``, ``p_0 = (0, 1)``, 40 observations at ``t = 0.1, ..., 4`` with ``\sigma = 0.01``. The CmdStan notebook simulates them with the Stan program below (Stan's `ode_rk45` and `normal_rng`); Stan's random numbers cannot be reproduced in Julia, so the simulated observations are read from BayesianWorkflow.jl (the CmdStan notebook checks that they are the ones Stan generates with seed 123). The Julia cell below the program computes the exact motion and compares it with the observations.
 "
 
 # ╔═╡ 7b961689-0b94-40ec-b68b-0a867bb071e9

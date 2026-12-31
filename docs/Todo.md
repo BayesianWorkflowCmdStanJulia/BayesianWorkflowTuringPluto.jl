@@ -64,7 +64,7 @@ All 31 chapters are translated (the status table below); `00-A first pass throug
 | 14.07-Exercises, SBC for the exam model | [x] 1 model (84 parameters), compared with Stan (largest \|z\| 0.10); all 14 SBC checks pass (CmdStan: mu_beta failed with the tighter hyperpriors); divergences 44% and 28% (CmdStan 49% and 36%); hand-written gradient; about 13 minutes |
 | 15.01-Writing code for single or multiple uses | [x] 3 models, compared with Stan (largest \|z\| 0.04); the book has no code or numbers |
 | 15.02-Version control | [x] 2 models, compared with Stan (largest \|z\| 0.03); the git demo versions the Julia model source in a temporary repository |
-| 15.03-Testing as you go | [x] no models; ported with the Turing support package |
+| 15.03-Testing as you go | [x] no models; ported with Turing.jl |
 | 15.04-Making it essentially reproducible | [x] 1 model, compared with Stan (largest \|z\| 0.03); the same seed gives identical draws; records Julia and Turing package versions |
 | 15.05-Making it readable and maintainable | [x] 4 models, compared with Stan (largest \|z\| 0.05); shared Julia functions replace the Stan functions block |
 | 15.06-Exercises | [x] 5 models, compared with Stan (largest \|z\| 0.04); pedantic-mode warnings only in the comparison section |
@@ -117,7 +117,7 @@ All 31 chapters are translated (the status table below); `00-A first pass throug
 | 31.02-Developing the logistic regression submodel | [x] 3 models, compared with Stan (largest \|z\| 0.03) |
 | 31.03-Putting it together | [x] 1 model, compared with Stan (largest \|z\| 0.05); 39 of 200 fits divergent, all with Fano factor < 1.8; with rejection 1 of 500 divergent; 95% coverage of beta[1] 0.926 (0.90-0.95; book 93-97%); beta[2] excludes 0 in 48% (book about 50%); beta[1] gamma 0.0007 (threshold 0.0025; CmdStan 0.0026 on the same datasets, same mean rank) |
 
-## Support package
+## BayesianWorkflow.jl
 
 * `turing_sbc_run` takes the place of `sbc_run` (Stan models only) in the SBC notebooks (14.x, 31.x); see [Translation.md](Translation.md).
-* The convergence diagnostics (`rhat`, `ess_bulk`, …) follow the R `posterior` package. MCMCChains.jl and MCMCDiagnosticTools.jl export a `rhat` too: a notebook that runs `using MCMCChains` itself must qualify it (`BayesianWorkflowTuringPlutoSupport.rhat`).
+* The convergence diagnostics (`rhat`, `ess_bulk`, …) follow the R `posterior` package. MCMCChains.jl and MCMCDiagnosticTools.jl export a `rhat` too: a notebook that runs `using MCMCChains` itself must qualify it (`BayesianWorkflow.rhat`), so the notebooks load only `Chains`: `using MCMCChains: Chains`.

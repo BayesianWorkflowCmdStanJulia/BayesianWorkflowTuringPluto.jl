@@ -16,7 +16,8 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and Turing.jl
-	using BayesianWorkflowTuringPlutoSupport
+	using BayesianWorkflow, Turing
+	using MCMCChains: Chains
 end
 
 # ╔═╡ eaa74e95-2753-5e11-9e45-e6a82950634c
@@ -32,7 +33,7 @@ notebook_layout()
 md"""
 SBC for the bioassay model of Section 3.5 with normal(0, ``\sigma_0``) priors for several ``\sigma_0`` (14.3) and with the design (number of groups, rats per group, doses) as input (14.4). The SBC function is the one of exercise 14.2.
 
-The CmdStan notebook fits each simulated dataset with CmdStan through `sbc_run` of BayesianWorkflowCmdStanPlutoSupport. Here `turing_sbc_run` of the support package does the same with Turing.jl: it takes the same arguments as `sbc_run`, except that the `StanModel` is replaced by a function that builds the Turing model for a dataset, and it returns the same table. The simulated datasets are the same as in the CmdStan notebook (same generators, same seeds). The Stan program is run once, for one representative dataset, in the comparison section at the end of the notebook (set `BWP_STAN=true`).
+The CmdStan notebook fits each simulated dataset with CmdStan through `sbc_run`. Here `turing_sbc_run` of BayesianWorkflow.jl does the same with Turing.jl: it takes the same arguments as `sbc_run`, except that the `StanModel` is replaced by a function that builds the Turing model for a dataset, and it returns the same table. The simulated datasets are the same as in the CmdStan notebook (same generators, same seeds). The Stan program is run once, for one representative dataset, in the comparison section at the end of the notebook (set `BWP_STAN=true`).
 """
 
 

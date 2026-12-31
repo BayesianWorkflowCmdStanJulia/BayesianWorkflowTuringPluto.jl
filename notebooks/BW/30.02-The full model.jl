@@ -16,11 +16,13 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and Turing.jl
-	using BayesianWorkflowTuringPlutoSupport
+	using BayesianWorkflow, Turing
+	using MCMCChains: Chains
+	using ForwardDiff: ForwardDiff
 
 	# L-BFGS for the initial values (in place of Stan's Pathfinder)
 	import Optim
-	const FD = BayesianWorkflowTuringPlutoSupport.ForwardDiff
+	const FD = ForwardDiff
 end
 
 
@@ -181,7 +183,7 @@ end;
 
 # ╔═╡ d72b6659-bd6e-417a-8f5c-bfdf62bfe0eb
 begin
-	using BayesianWorkflowTuringPlutoSupport.LinearAlgebra: Symmetric, I
+	using BayesianWorkflow.LinearAlgebra: Symmetric, I
 	# the positions y[:, 1:2] (m = 1)
 	planet_positions(θ) = kepler_positions(θ.q0, θ.p0, θ.k, θ.star, ts)
 	@model function planetary_motion_star(q_obs, sigma)
@@ -333,7 +335,7 @@ md"
 
 # ╔═╡ 36688299-d1b5-4cfc-a5c9-415988626eed
 begin
-	nuts_dense = NUTS(500, 0.8; metricT = BayesianWorkflowTuringPlutoSupport.Turing.Inference.AHMC.DenseEuclideanMetric)
+	nuts_dense = NUTS(500, 0.8; metricT = Turing.Inference.AHMC.DenseEuclideanMetric)
 	t_fit2p = @elapsed chn2p = turing_sample(m_star; nchains = 8, ndraws = 500,
 		sampler = nuts_dense, init = init2, rng = Xoshiro(123))
 	post2p = posterior_df(chn2p)

@@ -37,7 +37,7 @@ cell, directly followed by the cell with its Turing model. The Stan programs
 themselves are run at the end of the notebook with `compare_with_stan`, to
 compare the posteriors. These cells only run when `compare_stan` is `true` (the
 environment variable `BWP_STAN=true`, or set it in its cell); only then is
-CmdStan.jl loaded (`using CmdStan`), which also loads the support package's
+CmdStan.jl loaded (`using CmdStan`), which also loads BayesianWorkflow.jl's
 CmdStanExt extension with `compare_with_stan` and the other Stan functions.
 CmdStan.jl is not a dependency of this project: add it to your default
 environment to run them. The notebook ends with `stan_timing`, the elapsed times
@@ -113,7 +113,7 @@ Mixtures: Stan's `target += log_mix(theta, lp1, lp2)` is
 `y[n] ~ MixtureModel([LogPoisson(mu1), LogPoisson(mu2)], Categorical([theta, 1 - theta]; check_args = false))`,
 which keeps one column per observation for `pointwise_loglik`. CairoMakie also
 exports a `Categorical`, so import the one of Distributions:
-`using BayesianWorkflowTuringPlutoSupport.Turing.Distributions: Categorical`.
+`using Turing.Distributions: Categorical`.
 In the same way `using Optim` makes `Flat` ambiguous; write `import Optim`.
 
 ## Constraints
@@ -201,7 +201,7 @@ For a quadratic approximation (rethinking's `WAIC` and `PSIS` of a `quap` fit),
 
 ## Diagnostics and SBC
 
-The convergence diagnostics of the support package (`rhat`, `ess_bulk`,
+The convergence diagnostics of BayesianWorkflow.jl (`rhat`, `ess_bulk`,
 `ess_tail`, `mcse_mean`, `draws_summary`, …) take an iterations × chains
 matrix: `draws_matrix(chn, "b.1")` for a Turing result (CmdStan.jl:
 `draws_matrix(fit, "b.1")`). `turing_summary(chn)` gives the bulk ESS and R̂ of

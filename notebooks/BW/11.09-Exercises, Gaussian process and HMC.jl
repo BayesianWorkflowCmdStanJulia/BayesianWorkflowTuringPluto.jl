@@ -16,15 +16,16 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and Turing.jl
-	using BayesianWorkflowTuringPlutoSupport
+	using BayesianWorkflow, Turing
+	using MCMCChains: Chains
+	using ReverseDiff: ReverseDiff
 end
 
 # ╔═╡ b541128e-b981-407e-98be-37e728fc1bdc
 # Helper (for this model only): `gp_loglik` with its hand-written gradient, and the
 # rule that makes ReverseDiff (`AutoReverseDiff`) use it.
 begin
-	using BayesianWorkflowTuringPlutoSupport: ReverseDiff
-	using BayesianWorkflowTuringPlutoSupport.ReverseDiff: TrackedArray, TrackedReal
+	using ReverseDiff: TrackedArray, TrackedReal
 	# the gradient of gp_loglik with respect to mu, rho, alpha and z
 	function gp_loglik_grad(mu, rho, alpha, z, x, n, y)
 		D2 = [(a - b)^2 for a in x, b in x]
@@ -43,7 +44,7 @@ begin
 	end
 	gp_loglik(mu::TrackedArray, rho::TrackedReal, alpha::TrackedReal, z::TrackedArray, x, n, y) =
 		ReverseDiff.track(gp_loglik, mu, rho, alpha, z, x, n, y)
-	BayesianWorkflowTuringPlutoSupport.ReverseDiff.@grad function gp_loglik(mu, rho, alpha, z, x, n, y)
+	ReverseDiff.@grad function gp_loglik(mu, rho, alpha, z, x, n, y)
 		# read the current values in both passes: a compiled tape is used for every draw
 		vals() = ReverseDiff.value.((mu, rho, alpha, z))
 		back(Δ) = (map(g -> Δ * g, gp_loglik_grad(vals()..., x, n, y))..., nothing, nothing, nothing)

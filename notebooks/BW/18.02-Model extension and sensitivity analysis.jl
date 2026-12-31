@@ -14,7 +14,8 @@ Pkg.activate(expanduser("~/.julia/dev/BayesianWorkflowTuringPluto"))
 begin
 	using CairoMakie
 	# Support functions, Bayesian Workflow data and Turing.jl
-	using BayesianWorkflowTuringPlutoSupport
+	using BayesianWorkflow, Turing
+	using MCMCChains: Chains
 end
 
 # ╔═╡ 0359c3c9-1cd0-49e7-9117-8e980249819c

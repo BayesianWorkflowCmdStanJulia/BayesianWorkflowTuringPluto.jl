@@ -16,7 +16,9 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and Turing.jl
-	using BayesianWorkflowTuringPlutoSupport
+	using BayesianWorkflow, Turing
+	using MCMCChains: Chains
+	using ReverseDiff: ReverseDiff
 end
 
 # ╔═╡ 644ce92b-ca1a-4008-8329-009616ad8ab4
@@ -89,8 +91,8 @@ end;
 
 # ╔═╡ 5c358f7b-ddb0-4a35-b617-f0d3210e8ce6
 begin
-	using BayesianWorkflowTuringPlutoSupport: ForwardDiff, ReverseDiff
-	using BayesianWorkflowTuringPlutoSupport.ReverseDiff: TrackedArray
+	using ForwardDiff: ForwardDiff
+	using ReverseDiff: TrackedArray
 	# the data of the model: the observations of each track and Stan's shark_index, one per track
 	function cre_model_data(data)
 		d = SharkData(data)
@@ -149,7 +151,7 @@ begin
 		gv, graw
 	end
 	cre_loglik(v::TrackedArray, raw::TrackedArray, m) = ReverseDiff.track(cre_loglik, v, raw, m)
-	BayesianWorkflowTuringPlutoSupport.ReverseDiff.@grad function cre_loglik(v, raw, m)
+	ReverseDiff.@grad function cre_loglik(v, raw, m)
 		# read the current values in both passes: a compiled tape is used for every draw
 		vals() = ReverseDiff.value.((v, raw))
 		back(Δ) = (map(g -> Δ * g, cre_loglik_grad(vals()..., m))..., nothing)
@@ -368,7 +370,7 @@ end;
 begin
 	# the draws with Stan's names, including the transformed parameters, the chain and the log density
 	function hmm_draws(chn)
-		S = BayesianWorkflowTuringPlutoSupport
+		S = BayesianWorkflow
 		rows = [(; θ.mu, θ.sigma, θ.mixp, θ.xangle, θ.yangle, tpm = permutedims(hcat(θ.tpm1, θ.tpm2)), θ.initial_dist,
 				shape = θ.mu .^ 2 ./ θ.sigma .^ 2, rate = θ.mu ./ θ.sigma .^ 2,
 				loc = atan.(θ.yangle, θ.xangle), kappa = hypot.(θ.xangle, θ.yangle)) for θ in draws_nt(chn)]

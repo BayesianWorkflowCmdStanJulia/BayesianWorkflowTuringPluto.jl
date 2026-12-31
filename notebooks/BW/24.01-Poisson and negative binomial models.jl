@@ -16,7 +16,8 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and Turing.jl
-	using BayesianWorkflowTuringPlutoSupport
+	using BayesianWorkflow, Turing
+	using MCMCChains: Chains
 end
 
 # ╔═╡ 628177c9-051e-4e59-908c-a87b57e0e87b
@@ -158,7 +159,7 @@ generated quantities {
   }
 }
 ```
-###### The Turing translation (below): the data are the NamedTuple that is passed to Stan (`roach_data`), and `roach_transformed(data)` adds the results of the `transformed data` block (the centered predictors). As in Stan, one model serves the four families, and the parameters that only some families have are vectors of length 1 that are in the model only for these families, so the draws are named `shape.1`, `sd_id.1`, `z_id.1`, …, `zi_Intercept.1` and `b_zi.1`, … as in Stan. `poisson_log_lpmf` and `neg_binomial_2_log_lpmf` come with the support package; Stan's `log_inv_logit(x)` is `-log1pexp(-x)` and `log1m_inv_logit(x)` is `-log1pexp(x)`; `student_t(3, 0, 2.5)` is `LocationScale(0, 2.5, TDist(3))` (truncated at 0 for `sd_id`) and `inv_gamma(0.4, 0.3)` is `InverseGamma(0.4, 0.3)`. The log likelihood is added with `@addlogprob!`, because of the weights `w`. The Poisson, negative binomial and zero-inflated models (4 to 9 parameters) use ForwardDiff and a loop over the apartments; the varying-intercept model (266 parameters) writes its log likelihood with vectors and uses ReverseDiff with a compiled tape (the `if`s depend on the data only). `loglik_terms` is Stan's `log_lik_cond`. The `transformed parameters` and `generated quantities` are computed from the draws by `roach_gq` (in `fit_roach`, below the model); Stan's `integrate_1d` becomes adaptive Gauss-Hermite quadrature (`log_lik_integrated`), as the project has no quadrature package."""
+###### The Turing translation (below): the data are the NamedTuple that is passed to Stan (`roach_data`), and `roach_transformed(data)` adds the results of the `transformed data` block (the centered predictors). As in Stan, one model serves the four families, and the parameters that only some families have are vectors of length 1 that are in the model only for these families, so the draws are named `shape.1`, `sd_id.1`, `z_id.1`, …, `zi_Intercept.1` and `b_zi.1`, … as in Stan. `poisson_log_lpmf` and `neg_binomial_2_log_lpmf` come with BayesianWorkflow.jl; Stan's `log_inv_logit(x)` is `-log1pexp(-x)` and `log1m_inv_logit(x)` is `-log1pexp(x)`; `student_t(3, 0, 2.5)` is `LocationScale(0, 2.5, TDist(3))` (truncated at 0 for `sd_id`) and `inv_gamma(0.4, 0.3)` is `InverseGamma(0.4, 0.3)`. The log likelihood is added with `@addlogprob!`, because of the weights `w`. The Poisson, negative binomial and zero-inflated models (4 to 9 parameters) use ForwardDiff and a loop over the apartments; the varying-intercept model (266 parameters) writes its log likelihood with vectors and uses ReverseDiff with a compiled tape (the `if`s depend on the data only). `loglik_terms` is Stan's `log_lik_cond`. The `transformed parameters` and `generated quantities` are computed from the draws by `roach_gq` (in `fit_roach`, below the model); Stan's `integrate_1d` becomes adaptive Gauss-Hermite quadrature (`log_lik_integrated`), as the project has no quadrature package."""
 
 
 # ╔═╡ f52174bf-9648-4002-a5e6-915c4b3b6c6d

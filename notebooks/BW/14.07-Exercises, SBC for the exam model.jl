@@ -16,14 +16,15 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and Turing.jl
-	using BayesianWorkflowTuringPlutoSupport
+	using BayesianWorkflow, Turing
+	using MCMCChains: Chains
+	using ReverseDiff: ReverseDiff
 end
 
 # ╔═╡ eeba460b-c745-551d-81f2-0d1575045acd
 # the model-specific hand-written gradient of `irt_loglik`
 begin
-	using BayesianWorkflowTuringPlutoSupport: ReverseDiff
-	using BayesianWorkflowTuringPlutoSupport.ReverseDiff: TrackedArray
+	using ReverseDiff: TrackedArray
 	function irt_loglik_grad(α, β, γ, student, item, y)
 		gα, gβ, gγ = zeros(length(α)), zeros(length(β)), zeros(length(γ))
 		for n in eachindex(y)
@@ -39,7 +40,7 @@ begin
 	end
 	irt_loglik(α::TrackedArray, β::TrackedArray, γ::TrackedArray, student, item, y) =
 		ReverseDiff.track(irt_loglik, α, β, γ, student, item, y)
-	BayesianWorkflowTuringPlutoSupport.ReverseDiff.@grad function irt_loglik(α, β, γ, student, item, y)
+	ReverseDiff.@grad function irt_loglik(α, β, γ, student, item, y)
 		# read the current values in both passes: a compiled tape is used for every draw
 		vals() = ReverseDiff.value.((α, β, γ))
 		back(Δ) = (map(g -> Δ * g, irt_loglik_grad(vals()..., student, item, y))..., nothing, nothing, nothing)
@@ -62,7 +63,7 @@ notebook_layout()
 md"""
 Exercise 14.5: SBC for the item-response model with guessing and discrimination parameters of Sections 4.3 and 4.4 (``J = 32`` students, ``K = 24`` items), with the Stan program of the chapter 4 notebook and its Turing translation.
 
-The CmdStan notebook fits each simulated dataset with CmdStan through `sbc_run` of BayesianWorkflowCmdStanPlutoSupport. Here `turing_sbc_run` of the support package does the same with Turing.jl: it takes the same arguments as `sbc_run`, except that the `StanModel` is replaced by a function that builds the Turing model for a dataset, and it returns the same table. The simulated exams are the same as in the CmdStan notebook (same generator, same seeds). The fits run one after another (the CmdStan notebook runs 5 at a time); to keep the running time down, each fit uses 2 chains of 500 draws (the same 1000 draws, thinned to 99, as Stan's 4 chains of 250) after a warmup of 500 iterations (against Stan's 1000), and the gradient of the log likelihood is written out by hand (see below). The Stan program is run once, for one representative simulated exam, in the comparison section at the end of the notebook (set `BWP_STAN=true`).
+The CmdStan notebook fits each simulated dataset with CmdStan through `sbc_run`. Here `turing_sbc_run` of BayesianWorkflow.jl does the same with Turing.jl: it takes the same arguments as `sbc_run`, except that the `StanModel` is replaced by a function that builds the Turing model for a dataset, and it returns the same table. The simulated exams are the same as in the CmdStan notebook (same generator, same seeds). The fits run one after another (the CmdStan notebook runs 5 at a time); to keep the running time down, each fit uses 2 chains of 500 draws (the same 1000 draws, thinned to 99, as Stan's 4 chains of 250) after a warmup of 500 iterations (against Stan's 1000), and the gradient of the log likelihood is written out by hand (see below). The Stan program is run once, for one representative simulated exam, in the comparison section at the end of the notebook (set `BWP_STAN=true`).
 """
 
 

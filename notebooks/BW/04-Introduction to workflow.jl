@@ -16,7 +16,8 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and Turing.jl
-	using BayesianWorkflowTuringPlutoSupport
+	using BayesianWorkflow, Turing
+	using MCMCChains: Chains
 end
 
 # ╔═╡ abdea6ce-c59c-fcbe-939e-20922a67c919
@@ -94,11 +95,11 @@ function curve_grid(title, xlab, xvar, ys, curves, labels; guess = 0.0, ndraws =
 end;
 
 # ╔═╡ 0ca5126a-cda2-5487-a373-b2a4a5ad16db
-md" ##### Helpers from the support package."
+md" ##### Helpers from BayesianWorkflow.jl."
 
 # ╔═╡ cc3d42bb-09d3-04d4-9fac-369ea40d4622
 md"
-Stan's `vector<offset=mu, multiplier=sigma>[K] a` (used from the multilevel model on) samples ``a`` on the unconstrained scale ``a^{\text{raw}} = (a - \mu)/\sigma``. The Turing models below do the same explicitly: they sample `a_raw` with a normal(0, 1) prior and compute ``a = \mu + \sigma a^{\text{raw}}``, which gives ``a \sim \text{normal}(\mu, \sigma)``. `add_affine!` adds ``a`` to the draws, with Stan's names `a.1`, `a.2`, …. `guessing_lpmf` (the guessing model's log probability) also comes with the support package.
+Stan's `vector<offset=mu, multiplier=sigma>[K] a` (used from the multilevel model on) samples ``a`` on the unconstrained scale ``a^{\text{raw}} = (a - \mu)/\sigma``. The Turing models below do the same explicitly: they sample `a_raw` with a normal(0, 1) prior and compute ``a = \mu + \sigma a^{\text{raw}}``, which gives ``a \sim \text{normal}(\mu, \sigma)``. `add_affine!` adds ``a`` to the draws, with Stan's names `a.1`, `a.2`, …. `guessing_lpmf` (the guessing model's log probability) also comes with BayesianWorkflow.jl.
 "
 
 

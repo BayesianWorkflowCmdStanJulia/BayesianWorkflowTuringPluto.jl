@@ -16,7 +16,8 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and Turing.jl
-	using BayesianWorkflowTuringPlutoSupport
+	using BayesianWorkflow, Turing
+	using MCMCChains: Chains
 end
 
 # ╔═╡ 1bccee7a-c994-47e5-a4de-cfcafb8391b5
@@ -104,7 +105,7 @@ begin
 	DogsData(data::NamedTuple) = DogsData(data.y, data.T_obs)
 	# the trials in the likelihood
 	obs_trials(d::DogsData) = 2:d.T_obs
-	# sums of Bernoulli log probabilities: bernoulli_logit_sum and bernoulli_log_sum of the support package
+	# sums of Bernoulli log probabilities: bernoulli_logit_sum and bernoulli_log_sum of BayesianWorkflow.jl
 	# Stan's student_t(3, 0, 2.5) priors, for means and for scales
 	t3_prior = LocationScale(0.0, 2.5, TDist(3))
 	half_t3_prior = truncated(t3_prior; lower = 0)

@@ -16,7 +16,8 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and Turing.jl
-	using BayesianWorkflowTuringPlutoSupport
+	using BayesianWorkflow, Turing
+	using MCMCChains: Chains
 end
 
 # ╔═╡ 965cb2a3-febe-4f9d-822e-6ab26285a0f0
@@ -30,7 +31,7 @@ notebook_layout()
 
 # ╔═╡ e8d9c247-161c-42a6-8e59-df2f1b4f678c
 md"""
-Section 11.4 of the book: the variability of simulation-based intervals from independent draws (Figure 11.2), the accuracy of a few draws, and monitoring the mixing of several chains with ``\hat{R}``, the bulk and tail effective sample sizes, and the coverage of separate-chain intervals. The diagnostics (`rhat`, `ess_bulk`, `ess_tail`, `mcse_mean`, `mcse_quantile`) are implemented in BayesianWorkflowTuringPlutoSupport following Vehtari, Gelman, Simpson, et al. (2021), as in the R package `posterior`. The two Stan models of the CmdStan notebook (the 8 schools) are translated to Turing.jl; the Stan programs run at the end of the notebook, to compare the posteriors.
+Section 11.4 of the book: the variability of simulation-based intervals from independent draws (Figure 11.2), the accuracy of a few draws, and monitoring the mixing of several chains with ``\hat{R}``, the bulk and tail effective sample sizes, and the coverage of separate-chain intervals. The diagnostics (`rhat`, `ess_bulk`, `ess_tail`, `mcse_mean`, `mcse_quantile`) are implemented in BayesianWorkflow.jl following Vehtari, Gelman, Simpson, et al. (2021), as in the R package `posterior`. The two Stan models of the CmdStan notebook (the 8 schools) are translated to Turing.jl; the Stan programs run at the end of the notebook, to compare the posteriors.
 """
 
 # ╔═╡ 4ba2f290-46a9-4c7a-8f37-9b765dbfb0a1

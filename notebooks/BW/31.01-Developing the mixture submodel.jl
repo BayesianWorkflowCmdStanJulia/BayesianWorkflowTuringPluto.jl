@@ -16,12 +16,14 @@ begin
 	using CairoMakie
 
 	# Support functions, Bayesian Workflow data and Turing.jl
-	using BayesianWorkflowTuringPlutoSupport
+	using BayesianWorkflow, Turing
+	using MCMCChains: Chains
+	using Turing.Bijectors: ordered
 end
 
 # ╔═╡ fa644699-a90b-50a1-915a-2b1d117435bd
 begin
-	using BayesianWorkflowTuringPlutoSupport.Turing.Distributions: Categorical
+	using Turing.Distributions: Categorical
 	@model function mixture_log_mix(y)
 		mu1 ~ Normal(3, 1)
 		mu2 ~ Normal(3, 1)
@@ -35,7 +37,7 @@ end;
 
 # ╔═╡ d5962849-1816-563c-beff-10423626a27a
 begin
-	using BayesianWorkflowTuringPlutoSupport.LinearAlgebra: I
+	using BayesianWorkflow.LinearAlgebra: I
 	@model function mixture_ordered(y)
 		mu ~ ordered(MvNormal(fill(3.0, 2), I))
 		theta ~ Uniform(0, 1)
@@ -59,7 +61,7 @@ notebook_layout()
 md"""
 The target model is a two-component Poisson mixture whose mixing probability depends on predictors through a logistic regression. We build and check the two submodels separately, starting with the mixture with a constant mixing probability, using single fits to simulated data and simulation-based calibration (SBC).
 
-The CmdStan notebook fits the Stan programs with CmdStan, and runs SBC with `sbc_run` of BayesianWorkflowCmdStanPlutoSupport. Here every Stan program is translated to a Turing.jl model (the cell directly below its Stan code), and `turing_sbc_run` of the support package runs SBC with Turing: same arguments, same simulated datasets (same generators and seeds), same result table. The Stan programs themselves run in the comparison section at the end of the notebook (set `BWP_STAN=true`).
+The CmdStan notebook fits the Stan programs with CmdStan, and runs SBC with `sbc_run`. Here every Stan program is translated to a Turing.jl model (the cell directly below its Stan code), and `turing_sbc_run` of BayesianWorkflow.jl runs SBC with Turing: same arguments, same simulated datasets (same generators and seeds), same result table. The Stan programs themselves run in the comparison section at the end of the notebook (set `BWP_STAN=true`).
 """
 
 
